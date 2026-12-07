@@ -59,8 +59,14 @@ Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) da
 ### 2. Penempatan & Penguncian Ukuran Kanvas (Anti-Mismatch!)
 - Tempatkan master Smart Object di `(x: 0, y: 0, width: docW, height: docH)`.
 - **DILARANG** memanggil `transform({ quad })` pada Smart Object transparan hanya untuk mengepaskan teks di tengah — di Patchy, `transform({ quad })` memetakan *tight pixel bounds* teks sehingga kanvas Smart Object meluas keluar dokumen dan membuat input desain baru sulit dipaskan. Gunakan kemiringan huruf / transform pada isi di dalam `Edit_Text_Here.psd` sambil menjaga `quad` Smart Object tetap `[0, 0, docW, 0, docW, docH, 0, docH]`.
-- **Taruh di Paling Atas (di bawah label opsional jika user meminta label)**: Letakkan `EDIT TEXT HERE (Smart Object)` di posisi paling atas layer efek (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) supaya teks `#FFFFFF` tidak menutupi efek di bawahnya dan user langsung menemukannya di panel Layers.
-- **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `source uuid` yang sama), lalu digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`.
+- **Taruh di Paling Atas Panel Layers (Anti-Tenggelam!)**:
+  - Layer master **`[DOUBLE-CLICK] EDIT TEXT HERE`** (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) **WAJIB berada di urutan PALING ATAS (#1) di root layer stack** — **TIDAK PERNAH** disembunyikan di dalam group bawah atau di bawah overlay/label, agar user langsung melihatnya tanpa mencari atau membongkar folder!
+  - Jika ada grup `Presentation Labels` atau overlay atmosfer, taruh di bawah layer master ini (atau pastikan `[DOUBLE-CLICK] EDIT TEXT HERE` tetap menjadi baris #1 teratas di panel Layers).
+- **Wajib `linkGroup` Agar Bisa Digeser Langsung di Workspace Utama**:
+  - Agar user **bisa langsung mengklik & menggeser posisi seluruh Text Effect** (teks + muka huruf + rim + ekstrusi 3D + drop shadow + glow) secara bersamaan langsung dari workspace utama tanpa harus masuk bolak-balik ke dalam `Edit_Text_Here.psd`:
+  - Berikan properti `linkGroup = 1` (atau ID link group unik per judul efek) ke **seluruh layer `Linked SO` milik efek tersebut** (`masterSO`, `Face Stencil Linked SO`, `Cutout`, `Rim`, seluruh slice `3D Extrusion`, `Drop Shadow`) serta layer `Glow`/sorotan lokal di belakang teks.
+  - **Penting**: Layer `Black Outside` (`#000000` pada grup `Stencil`), `Background`, dan lapisan tekstur/fill penuh seukuran kanvas **JANGAN** dimasukkan ke `linkGroup` (biarkan penuh menutupi seluruh kanvas `0..docW × 0..docH`), sehingga sejauh apa pun user menggeser teks efek di workspace utama, tidak ada tepi yang bolong atau bocor ke latar!
+- **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `source uuid` yang sama), digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`, lalu ikut diset `c.linkGroup = 1`.
 
 ### 3. Label Tambahan (Jika Diminta di Prompt User)
 - Apabila prompt user meminta teks keterangan header/footer atau watermark bingkai (mis. di grup terpisah `Presentation Labels`), tempatkan di **luar** Smart Object `Edit_Text_Here.psd` dan di luar grup efek 3D utama agar tidak ikut terekstrusi atau berubah ketika teks tengah diedit.
