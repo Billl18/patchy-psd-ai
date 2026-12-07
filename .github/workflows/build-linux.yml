@@ -41,25 +41,22 @@ jobs:
 
       - name: Prepare /opt directories
         run: |
-          sudo mkdir -p /opt/qt /opt/deps /opt/appimage-tools
-          sudo chown -R "$USER":"$USER" /opt/qt /opt/deps /opt/appimage-tools
+          sudo mkdir -p /opt/qt /opt/appimage-tools
+          sudo chown -R "$USER":"$USER" /opt/qt /opt/appimage-tools
 
-      - name: Cache Qt 6.8.3 & AI dependencies
+      - name: Cache Qt 6.8.3 & linuxdeploy tools
         id: cache-qt-ort
         uses: actions/cache@v4
         with:
           path: |
             /opt/qt
-            /opt/deps
             /opt/appimage-tools
-          key: linux-qt683-ort130-tools-v1
+          key: linux-qt683-tools-v2
 
-      - name: Install Qt 6.8.3, ONNX Runtime & linuxdeploy tools
+      - name: Install Qt 6.8.3 & linuxdeploy tools
         if: steps.cache-qt-ort.outputs.cache-hit != 'true'
         run: |
           aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtimageformats qtpdf -O /opt/qt
-
-          bash Patchy-src/scripts/setup-ai-deps.sh /opt/deps
 
           cd /opt/appimage-tools
           curl -fL --retry 3 -o linuxdeploy-x86_64.AppImage \
@@ -86,7 +83,7 @@ jobs:
           LANG: en_US.UTF-8
         run: |
           cd Patchy-src
-          cmake --preset linux-appimage
+          cmake --preset linux-appimage -DPATCHY_ENABLE_AI_SELECTION=OFF -DPATCHY_REQUIRE_AI_SELECTION=OFF
           cmake --build --preset linux-appimage --target patchy_refresh_build_stamp -j "$(nproc)"
           cmake --build --preset linux-appimage -j "$(nproc)"
 
@@ -99,13 +96,11 @@ jobs:
           APPDIR="$(pwd)/dist-appdir"
           QT_DIR=/opt/qt/6.8.3/gcc_64
           TOOLS=/opt/appimage-tools
-          ORT_LIB_DIR=/opt/deps/onnxruntime/1.30.0/linux-x64/lib
 
           rm -rf "$APPDIR"
           cmake --install "$ROOT/build/appimage" --prefix "$APPDIR/usr"
           rm -f "$APPDIR/usr/bin/patchy-mcp"
           mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/translations"
-          cp -a "$ORT_LIB_DIR"/libonnxruntime.so* "$APPDIR/usr/lib/"
 
           cp "$ROOT/packaging/linux/appimage/AppRun" /tmp/AppRun
           chmod 755 /tmp/AppRun
@@ -118,7 +113,6 @@ jobs:
           export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so"
           "$TOOLS/linuxdeploy-x86_64.AppImage" --appdir "$APPDIR" \
             --executable "$APPDIR/usr/bin/patchy" \
-            --library "$APPDIR/usr/lib/libonnxruntime.so.1" \
             --desktop-file "$APPDIR/usr/share/applications/com.rtsoft.patchy.desktop" \
             --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/com.rtsoft.patchy.png" \
             --custom-apprun /tmp/AppRun \
