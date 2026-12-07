@@ -92,7 +92,11 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
      - Hasilnya: di luar teks menjadi `#000000` (hilang sempurna pada `lighten`/`screen`, nol bocor ke background), di dalam teks menjadi `#FFFFFF` (menampilkan gradasi, tekstur, dan kilap 100% utuh).
 3. **Urutan Stack Eksplisit**:
    - Selalu susun urutan layer di dalam group maupun root dengan `doc.moveLayers([layer], { parentId })` **satu per satu dari bawah ke atas** (jangan mengandalkan posisi `activeLayer` atau satu pemanggilan array sekaligus).
-4. **Penamaan**: Semua nama layer & group wajib **Bahasa Inggris**.
+4. **Penamaan & Penandaan Warna Ramah User (1-Klik Ganti Warna Tanpa Bongkar Rumit)**:
+   - Semua nama layer & group wajib **Bahasa Inggris** dengan struktur dangkal (hindari folder bersarang berlapis-lapis agar mudah ditemukan user awam):
+     - **Label Hijau (`colorLabel: "green"`)**: khusus layer edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE` di urutan #1 paling atas).
+     - **Label Oranye/Kuning (`colorLabel: "orange"` / `"yellow"`)**: wajib diberikan ke setiap layer `Fill`/`Gradient` warna yang boleh diedit user — misalnya `[COLOR] Face Color (Double-Click)`, `[COLOR] Rim Color (Double-Click)`, `[COLOR] Extrusion Color (Double-Click)`, dan `[COLOR] Background Color (Double-Click)`.
+     - **Opsional Quick Recolor Dinamis (Di Bawah `Stencil`)**: Untuk efek gradasi kompleks pada `Face`, tambahkan tepat di bawah sub-grup `Stencil` (masih di dalam grup `Face`, **bukan** di luar `Stencil` agar tetap dinamis mengikuti huruf baru & tidak mengubah background menjadi abu-abu!) 1 layer `[OPTIONAL COLOR] Hue Tint (Turn On & Double-Click)` (`addFillLayer`, `blendMode: "color"`, `visible: false`, `colorLabel: "yellow"`). User cukup menyalakan ikon mata & klik 2× warnanya untuk mengganti nuansa warna huruf secara instan!
 
 ---
 
