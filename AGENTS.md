@@ -16,6 +16,6 @@ This repository serves strictly as the **Engine + Design Skills** for automated/
    - Other PSD work -> Read `aturan.md`.
 4. **Unattended / Output Hygiene**:
    - **Never** run inline `python3 -c`, `bash -c`, or `eval` one-liners (they trigger safety confirmation prompts in unattended/scheduled runs). Write `.js` files and execute `python3 scripts/run_patchy.py <file.js>`.
-   - Deliver **1 final `.psd` + preview** (clean up `scratch/` files; if chat requires `.zip`, run `python3 scripts/pack_output.py <Folder>`).
+   - Deliver **1 final `.psd` + preview** (clean up `scratch/` files; if user or chat requires `.zip`, run `python3 scripts/pack_output.py <Folder>`).
    - All PSD layer and group names MUST be in **English**.
    - Prefer fonts bundled in `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) on Linux containers so metrics match.

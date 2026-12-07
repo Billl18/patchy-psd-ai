@@ -33,6 +33,6 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
 - **Anti-Confirmation / Scheduled Tasks Safety**:
   - **DILARANG keras menjalankan `python3 -c "..."`, `bash -c "..."`, `eval`, atau one-liner shell inline** (terutama untuk membuat ZIP atau mengedit file), karena pola tersebut memicu dialog *"flagged as potentially unsafe"* dan menghentikan tugas terjadwal otomatis!
   - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js`.
-  - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Jangan membuat `.zip` kecuali chat membutuhkan; jika butuh `.zip`, panggil script bersih `python3 scripts/pack_output.py <folder_output>`.
+  - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Gunakan `python3 scripts/pack_output.py <folder_output>` apabila user atau chat meminta pengiriman dalam bentuk 1 file `.zip` (jangan membuat zip dengan `python3 -c`).
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai.

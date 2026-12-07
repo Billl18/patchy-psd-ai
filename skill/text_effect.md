@@ -107,5 +107,5 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
    - Preview hasil akhir dokumen utama: pastikan hasil tajam sesuai ukuran kanvas target, `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
 2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
    - Jika user menetapkan lokasi/nama/metode pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
-   - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya, tanpa `.zip` kecuali chat attachment membutuhkannya lewat `scripts/pack_output.py`).
+   - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya; jika user atau chat meminta dikemas `.zip`, bungkus folder menggunakan `python3 scripts/pack_output.py <folder_output>`).
    - Pastikan **hanya ada 1 file `.psd` hasil akhir** beserta gambar preview-nya (bersihkan `Edit_Text_Here.psd` sementara di scratch setelah ter-embed).
