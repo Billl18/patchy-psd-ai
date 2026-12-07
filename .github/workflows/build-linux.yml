@@ -39,6 +39,11 @@ jobs:
           sudo locale-gen en_US.UTF-8
           pip3 install --no-cache-dir "cmake==3.31.6" "aqtinstall==3.3.0" "meson==1.7.2" "packaging==24.2"
 
+      - name: Prepare /opt directories
+        run: |
+          sudo mkdir -p /opt/qt /opt/deps /opt/appimage-tools
+          sudo chown -R "$USER":"$USER" /opt/qt /opt/deps /opt/appimage-tools
+
       - name: Cache Qt 6.8.3 & AI dependencies
         id: cache-qt-ort
         uses: actions/cache@v4
@@ -52,9 +57,6 @@ jobs:
       - name: Install Qt 6.8.3, ONNX Runtime & linuxdeploy tools
         if: steps.cache-qt-ort.outputs.cache-hit != 'true'
         run: |
-          sudo mkdir -p /opt/qt /opt/deps /opt/appimage-tools
-          sudo chown -R "$USER":"$USER" /opt/qt /opt/deps /opt/appimage-tools
-
           aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtimageformats qtpdf -O /opt/qt
 
           bash Patchy-src/scripts/setup-ai-deps.sh /opt/deps
