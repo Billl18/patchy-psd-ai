@@ -2,12 +2,16 @@
 
 Workspace siap-pakai untuk AI Coding Agent (termasuk **Gemini Web App mode "Tugas"** di cloud Linux container tanpa MCP) untuk membuat template `.psd` (Text Effect, Mockup, Desain Grafis) yang kompatibel dengan Adobe Photoshop dan Photopea.
 
-## Fitur Engine yang Sudah Terpasang di `Patchy-src`
-- **Photopea Native Editable Text Fix** (`src/psd/psd_text_write.cpp`): layer teks (`TySh`) langsung bersih dan bisa diedit di Photopea maupun Photoshop.
-- **Smart Object** (`doc.addSmartObject`) + Perspektif (`transform({ quad })`)
-- **4x4 Bezier Mesh Warp & Preset Warp** (`layer.warp`, `layer.getWarp`)
-- **Filter & Smart Filter Displace** (`patchy.filters.displace` + descriptor `Dspl`)
-- **34 Font Open-Source (OFL)** di folder `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`)
+## Fitur & Skill yang Sudah Terpasang
+- **Engine Patchy**:
+  - **Photopea Native Editable Text Fix** (`src/psd/psd_text_write.cpp`)
+  - **Smart Object** (`doc.addSmartObject`) + **Linked Duplicates** (`duplicate()` berbagi `source uuid`)
+  - **4×4 Bezier Mesh Warp & Preset Warp** (`layer.warp`, `layer.getWarp`)
+  - **34 Font Open-Source (OFL)** di `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`)
+- **3 Skill Produksi Khusus (`skill/`)**:
+  - `skill/text_effect.md` — Text Effect **4K menyeluruh** + label `Text Effect | PSD file` & `Editable Text Effect`
+  - `skill/template_mockup.md` — Mockup **2K rasio asli**, **1 `.psd` murni** tanpa `displacement.psd`, area editable menyeluruh & analisa gelombang/oklusi universal
+  - `skill/graphic_design.md` — Desainer Grafis (Poster, Feed IG, Banner, Flyer, Layout Eye-Catching)
 
 ---
 

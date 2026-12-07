@@ -1,20 +1,21 @@
-# Patchy PSD Designer Workspace — AI Agent Instructions
+# Patchy PSD Designer — Engine & Skills Instructions
 
-This repository runs **Patchy** headless CLI to generate Adobe Photoshop & Photopea compatible `.psd` files without requiring an MCP server.
+This repository serves strictly as the **Engine + Design Skills** for automated/scheduled PSD production compatible with **Adobe Photoshop and Photopea** (without requiring an MCP server).
 
 ## Mandatory Rules
-1. **NEVER compile C++ (`cmake` / `ninja`) during a task.** Always execute Patchy `.js` scripts via:
+1. **User Instructions Override Defaults**: Source images/references, topics, scheduling behavior, custom dimensions, and destination paths/delivery instructions given in the user's prompt always take precedence over workspace defaults.
+2. **NEVER compile C++ (`cmake` / `ninja`) during a task.** Always execute Patchy `.js` scripts via:
    ```bash
    python3 scripts/run_patchy.py <script.js>
    ```
-   (Linux automatically installs `fonts/` and downloads the prebuilt binary from the `linux-latest` GitHub Release into `bin/patchy/` via `scripts/setup_linux.sh`.)
-2. **Skill Routing (Read before coding)**:
-   - Text effect / 3D typography / styles -> Read `aturan.md` and `skill/text_effect.md`.
-   - Mockup templates / curved surfaces / displacement -> Read `aturan.md` and `skill/template_mockup.md`.
-   - Other PSD designs -> Read `aturan.md`.
-3. **Output & Layer Naming**:
-   - Store outputs in `output/<3digit>_<ID Name>_<Title>/` (`Template Mockup`, `Template Text Effect`, `Design`), sequentially numbered globally across `output/`.
+   (On Linux this auto-installs `fonts/` and fetches the prebuilt binary from `linux-latest` via `scripts/setup_linux.sh`.)
+3. **Skill Routing (Read before coding)**:
+   - **Text Effect** (3D/stylized typography) -> Read `aturan.md` and `skill/text_effect.md` (strictly 4K overall + 1:1 4K Smart Object + `"Text Effect | PSD file"` top & `"Editable Text Effect"` bottom labels unless overridden).
+   - **Mockup** (apparel, blanket, banner, packaging, drinkware, curved/occluded surfaces) -> Read `aturan.md` and `skill/template_mockup.md` (single clean 2K `.psd` preserving source photo aspect ratio, zero external `displacement.psd`, full-surface editable Smart Object, pixel relief/wave analysis, dynamic `4x4` / Linked Multi-Zone Warp, foreground occlusion mask, full-grid visual test).
+   - **Graphic Design / Layouting** (posters, IG feeds/stories, banners, flyers, thumbnails) -> Read `aturan.md` and `skill/graphic_design.md`.
+   - Other PSD work -> Read `aturan.md`.
+4. **Unattended / Output Hygiene**:
+   - **Never** run inline `python3 -c`, `bash -c`, or `eval` one-liners (they trigger safety confirmation prompts in unattended/scheduled runs). Write `.js` files and execute `python3 scripts/run_patchy.py <file.js>`.
+   - Deliver **1 final `.psd` + preview** (clean up `scratch/` files; if chat requires `.zip`, run `python3 scripts/pack_output.py <Folder>`).
    - All PSD layer and group names MUST be in **English**.
-   - Always export and visually inspect a `.png`/`.jpg` preview before finishing.
    - Prefer fonts bundled in `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) on Linux containers so metrics match.
-   - **Never** run inline `python3 -c`, `bash -c`, or `eval` one-liners (they trigger safety confirmation prompts in unattended/scheduled runs). Write `.js` files and run `python3 scripts/run_patchy.py <file.js>`. Deliver `.psd` and preview files directly without zipping; if chat attachment requires a zip, run `python3 scripts/pack_output.py output/<Folder>` instead of inline python.
