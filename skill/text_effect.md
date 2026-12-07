@@ -11,12 +11,9 @@ description: >-
 Gunakan skill ini setiap kali user meminta pembuatan **Text Effect PSD** dari gambar referensi atau deskripsi gaya apa pun (3D metallic, neon, chrome, gold, grunge, retro, emboss, liquid, comic, dll.).
 
 > **Prinsip Utama**:
-> 1. **Resolusi WAJIB 4K Menyeluruh**: Kanvas dokumen utama **wajib 4K** (`>= 3840 px` pada sisi terpanjang, mis. `3840 × 2160` landscape, `2160 × 3840` portrait, atau `3840 × 3840` square), **DAN** Smart Object `Edit_Text_Here.psd` **WAJIB 4K 1:1 sama persis (`docW × docH`)**. **DILARANG keras** membuat Smart Object 2K/1080p lalu membesarkannya ke kanvas 4K karena akan membuat tepi teks dan efek pecah/blur!
-> 2. **1 Master Smart Object di paling atas** dengan seluruh komponen efek memakai duplikat tertaut (`source uuid` sama) agar edit 1 kali langsung memperbarui seluruh efek.
-> 3. **Format Label Produksi Standar** *(kecuali user secara eksplisit meminta tanpa label)*:
->    - Bagian **atas** kanvas: **`Text Effect | PSD file`**
->    - Bagian **tengah** kanvas: **Text Effect utama** (fokus terbesar & terkuat)
->    - Bagian **bawah** kanvas: **`Editable Text Effect`**
+> 1. **1 Master Smart Object di paling atas** dengan seluruh komponen efek memakai duplikat tertaut (`source uuid` sama) agar edit 1 kali langsung memperbarui seluruh efek.
+> 2. **Ukuran Smart Object wajib 1:1 dengan kanvas dokumen utama** (`0, 0, docW, docH`) agar posisi teks/desain baru di dalam Smart Object sesuai persis dengan hasil akhir dan tidak pernah pecah/blur karena upscale.
+> 3. **Resolusi, orientasi, label tambahan, & judul efek** mengikuti arahan prompt user (atau rasio referensi bila tidak ditentukan).
 
 ---
 
@@ -34,12 +31,12 @@ Gunakan skill ini setiap kali user meminta pembuatan **Text Effect PSD** dari ga
 
 ## Fase 1 — Analisis Gaya Visual (Sebelum Menulis Script)
 
-Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) dan petakan 4 komponen ini, sambil menskalakan seluruh dimensi & radius ke **4K (`>= 3840 px`)**:
-1. **Tipografi & Bentuk**: Jenis huruf (bold display/condensed/italic/serif/script), kemiringan, jarak antar huruf, dan apakah butuh lengkungan/distorsi (`layer.warp`). Pada kanvas 4K, ukuran huruf utama umumnya berada di kisaran `360–680 px` (tergantung panjang kata) agar proporsional dominan di tengah.
+Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) dan petakan 4 komponen ini, sambil menskalakan seluruh dimensi & radius secara proporsional dengan ukuran kanvas target:
+1. **Tipografi & Bentuk**: Jenis huruf (bold display/condensed/italic/serif/script), kemiringan, jarak antar huruf, dan apakah butuh lengkungan/distorsi (`layer.warp`). Sesuaikan ukuran font dengan proporsi kanvas utama agar dominan di tengah.
 2. **Struktur Kedalaman 3D & Bayangan**:
-   - Arah dan jarak ekstrusi (`dx, dy`, jumlah step — sesuaikan skala 4K, misal total kedalaman `25–90 px`).
+   - Arah dan jarak ekstrusi (`dx, dy`, jumlah step — sesuaikan dengan resolusi kanvas).
    - Ada/tidaknya *rim/outline* atas-kiri atau bawah-kanan (mis. gold rim, neon edge, bevel border).
-   - Karakter *drop shadow* (arah, jarak, radius blur skala 4K, opacity).
+   - Karakter *drop shadow* (arah, jarak, radius blur proporsional kanvas, opacity).
 3. **Material & Finishing Permukaan**:
    - Palet gradasi muka huruf (metallic, glossy, matte, chrome, neon).
    - Tekstur permukaan (grunge, patina, brushed metal, scratches, noise) dan pantulan kilap (*diagonal gloss / specular highlight / inner bevel*).
@@ -48,12 +45,12 @@ Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) da
 
 ---
 
-## Fase 2 — Arsitektur Smart Object 1:1 (4K) & Label Produksi
+## Fase 2 — Arsitektur Smart Object 1:1 & Layer Stack
 
 ### 1. File Sumber Smart Object (`Edit_Text_Here.psd`)
-- **Ukuran Kanvas 4K 1:1 (KRITIS!)**: Buat ukuran `Edit_Text_Here.psd` **sama persis dengan dokumen utama (`docW × docH`, mis. `3840 × 2160`)** dengan latar **transparan** (`fill: "transparent"`, hapus layer opaque default). Jangan pernah memakai resolusi Smart Object yang lebih kecil dari dokumen utama!
+- **Ukuran Kanvas 1:1 (KRITIS!)**: Buat ukuran `Edit_Text_Here.psd` **sama persis dengan dokumen utama (`docW × docH`)** dengan latar **transparan** (`fill: "transparent"`, hapus layer opaque default). Jangan pernah memakai resolusi Smart Object yang lebih kecil dari dokumen utama!
 - **Isi Teks Putih Murni (`#FFFFFF`)**: Gunakan warna `#FFFFFF` agar semua komposisi *stencil*, *subtract*, dan pewarnaan di dokumen utama bekerja konsisten saat user mengganti teks/logo.
-- **Point Text + Centering Eksak**: Pakai *point text* (tanpa *paragraph box* berlebih yang bisa melebar keluar kanvas) dan pusatkan tepat di tengah kanvas 4K berdasarkan `txtLayer.bounds` (sisakan ruang aman atas & bawah untuk label produksi):
+- **Point Text + Centering Eksak**: Pakai *point text* (tanpa *paragraph box* berlebih yang bisa melebar keluar kanvas) dan pusatkan tepat di tengah kanvas berdasarkan `txtLayer.bounds`:
   ```js
   var tb = txtLayer.bounds;
   txtLayer.moveTo((docW - tb.width) / 2, (docH - tb.height) / 2);
@@ -62,17 +59,11 @@ Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) da
 ### 2. Penempatan & Penguncian Ukuran Kanvas (Anti-Mismatch!)
 - Tempatkan master Smart Object di `(x: 0, y: 0, width: docW, height: docH)`.
 - **DILARANG** memanggil `transform({ quad })` pada Smart Object transparan hanya untuk mengepaskan teks di tengah — di Patchy, `transform({ quad })` memetakan *tight pixel bounds* teks sehingga kanvas Smart Object meluas keluar dokumen dan membuat input desain baru sulit dipaskan. Gunakan kemiringan huruf / transform pada isi di dalam `Edit_Text_Here.psd` sambil menjaga `quad` Smart Object tetap `[0, 0, docW, 0, docW, docH, 0, docH]`.
-- **Taruh di Paling Atas (di bawah label atau sejajar paling atas yang mudah diakses)**: Letakkan `EDIT TEXT HERE (Smart Object)` di posisi paling atas layer efek (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) supaya teks `#FFFFFF` tidak menutupi efek di bawahnya dan user langsung menemukannya di panel Layers.
+- **Taruh di Paling Atas (di bawah label opsional jika user meminta label)**: Letakkan `EDIT TEXT HERE (Smart Object)` di posisi paling atas layer efek (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) supaya teks `#FFFFFF` tidak menutupi efek di bawahnya dan user langsung menemukannya di panel Layers.
 - **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `source uuid` yang sama), lalu digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`.
 
-### 3. Label Produksi Wajib (`Presentation Labels`)
-Kecuali user secara eksplisit meminta layout tanpa keterangan, **selalu** tambahkan grup terpisah bernama **`Presentation Labels`** di **luar** Smart Object `Edit_Text_Here.psd` (sehingga tetap terbaca rapi dan tidak ikut berubah atau terekstrusi saat teks utama diganti):
-- **Teks Atas (`Header Label`)**: tepat berbunyi **`Text Effect | PSD file`**
-  - Posisi: horizontal center di bagian atas kanvas (margin aman atas sekitar `90–140 px` pada kanvas 4K).
-  - Gaya: font clean modern (`Montserrat` Medium/SemiBold), ukuran proporsional (`~34–48 px` pada 4K), warna kontras lembut yang serasi dengan latar, letter-spacing rapi.
-- **Teks Bawah (`Footer Label`)**: tepat berbunyi **`Editable Text Effect`**
-  - Posisi: horizontal center di bagian bawah kanvas (margin aman bawah sekitar `90–140 px` pada kanvas 4K).
-  - Gaya: font clean serasi (`Montserrat` Regular/Medium), ukuran proporsional (`~32–44 px` pada 4K), kontras jelas dan tidak bertabrakan dengan drop shadow/efek utama di tengah.
+### 3. Label Tambahan (Jika Diminta di Prompt User)
+- Apabila prompt user meminta teks keterangan header/footer atau watermark bingkai (mis. di grup terpisah `Presentation Labels`), tempatkan di **luar** Smart Object `Edit_Text_Here.psd` dan di luar grup efek 3D utama agar tidak ikut terekstrusi atau berubah ketika teks tengah diedit.
 
 ---
 
@@ -102,8 +93,8 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
 ## Fase 4 — Verifikasi & Penyimpanan Output
 
 1. **Render 2 Preview Wajib** (preview Smart Object ke scratch, preview hasil akhir langsung ke folder projek/lokasi tujuan user) dan inspeksi keduanya dengan `read_file`:
-   - Preview isi `Edit_Text_Here.psd`: pastikan resolusi **4K 1:1** (`docW × docH`) dan teks putih terpusat rapi di tengah kanvas tanpa *bounding box* berlebih.
-   - Preview hasil akhir dokumen utama: pastikan **4K tajam** (tidak pecah), `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, label atas **`Text Effect | PSD file`** dan label bawah **`Editable Text Effect`** terbaca jelas & rapi, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
+   - Preview isi `Edit_Text_Here.psd`: pastikan resolusi **1:1 sama persis (`docW × docH`)** dan teks putih terpusat rapi di tengah kanvas tanpa *bounding box* berlebih.
+   - Preview hasil akhir dokumen utama: pastikan hasil tajam sesuai ukuran kanvas target, `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
 2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
    - Jika user menetapkan lokasi/nama/metode pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
    - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya, tanpa `.zip` kecuali chat attachment membutuhkannya lewat `scripts/pack_output.py`).

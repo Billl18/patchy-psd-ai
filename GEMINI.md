@@ -17,9 +17,9 @@ Repository ini adalah **Mesin (Patchy Headless Engine) + Kumpulan Keahlian Desai
 ## 2. Routing Skill Wajib (Baca Dulu Sebelum Coding!)
 Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis kode:
 - **Text Effect** (efek teks 3D, metallic, neon, chrome, komik, gold, dll.):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/text_effect.md`** *(wajib 4K menyeluruh + Smart Object 1:1 4K + label atas `"Text Effect | PSD file"` & bawah `"Editable Text Effect"`, kecuali user minta lain)*.
+  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/text_effect.md`**.
 - **Mockup** (kaos, hoodie, selimut, banner, kemasan, botol, mug, poster, objek bersudut/beroklusi):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/template_mockup.md`** *(wajib **1 file `.psd` final 2K** rasio asli tanpa `displacement.psd`, Smart Object menyeluruh seluruh permukaan objek, analisa medan relief/gelombang nyata, `4×4` dinamis / Linked Multi-Zone Warp, oklusi masker depan, & loop uji grid)*.
+  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/template_mockup.md`** *(wajib **1 file `.psd` final** tanpa `displacement.psd`, Smart Object menyeluruh seluruh permukaan objek, analisa medan relief/gelombang nyata, `4×4` dinamis / Linked Multi-Zone Warp, oklusi masker depan, & loop uji grid)*.
 - **Desain Grafis & Layouting** (poster, feed Instagram, story, banner web/promo, flyer, thumbnail, carousel, layout eye-catching):
   $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/graphic_design.md`**.
 - **Tugas desain PSD lainnya**:

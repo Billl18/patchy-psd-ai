@@ -10,8 +10,8 @@ This repository serves strictly as the **Engine + Design Skills** for automated/
    ```
    (On Linux this auto-installs `fonts/` and fetches the prebuilt binary from `linux-latest` via `scripts/setup_linux.sh`.)
 3. **Skill Routing (Read before coding)**:
-   - **Text Effect** (3D/stylized typography) -> Read `aturan.md` and `skill/text_effect.md` (strictly 4K overall + 1:1 4K Smart Object + `"Text Effect | PSD file"` top & `"Editable Text Effect"` bottom labels unless overridden).
-   - **Mockup** (apparel, blanket, banner, packaging, drinkware, curved/occluded surfaces) -> Read `aturan.md` and `skill/template_mockup.md` (single clean 2K `.psd` preserving source photo aspect ratio, zero external `displacement.psd`, full-surface editable Smart Object, pixel relief/wave analysis, dynamic `4x4` / Linked Multi-Zone Warp, foreground occlusion mask, full-grid visual test).
+   - **Text Effect** (3D/stylized typography) -> Read `aturan.md` and `skill/text_effect.md` (strictly 1:1 Smart Object matching target document size + stencil compositing).
+   - **Mockup** (apparel, blanket, banner, packaging, drinkware, curved/occluded surfaces) -> Read `aturan.md` and `skill/template_mockup.md` (single clean `.psd` preserving source photo aspect ratio, zero external `displacement.psd`, full-surface editable Smart Object, pixel relief/wave analysis, dynamic `4x4` / Linked Multi-Zone Warp, foreground occlusion mask, full-grid visual test).
    - **Graphic Design / Layouting** (posters, IG feeds/stories, banners, flyers, thumbnails) -> Read `aturan.md` and `skill/graphic_design.md`.
    - Other PSD work -> Read `aturan.md`.
 4. **Unattended / Output Hygiene**:

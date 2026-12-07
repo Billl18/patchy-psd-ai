@@ -12,8 +12,8 @@
   - **Smart Object & Layer Mesh Warp** (`layer.warp`, `layer.getWarp`) — gaya preset dan grid Bezier 4×4 custom penuh 16 titik
   - Blend modes lengkap (`normal`, `multiply`, `screen`, `overlay`, `soft-light`, `subtract`, `lighten`, dll.), Layer Mask, Group, Vector Shape, Smart Filter non-destruktif, dan Native Text Layer (Photopea & Photoshop ready)
 - `skill/` — Kumpulan skill/keahlian kerja khusus:
-  - `skill/text_effect.md` — Template Text Effect **4K** (`Text Effect | PSD file` & `Editable Text Effect`)
-  - `skill/template_mockup.md` — Template Mockup **2K** (1 `.psd` murni tanpa `displacement.psd`, area editable menyeluruh, analisa relief & gelombang universal)
+  - `skill/text_effect.md` — Template Text Effect (Smart Object 1:1, Linked Duplicates, Black-Knockout Stencil)
+  - `skill/template_mockup.md` — Template Mockup (**1 `.psd` murni** tanpa `displacement.psd`, area editable menyeluruh, analisa relief & gelombang universal)
   - `skill/graphic_design.md` — Desainer Grafis, Layouting, Poster, Feed IG, Banner, Flyer, & Visual Eye-Catching
 - `assets/` — Folder cadangan opsional untuk menyimpan gambar/bahan jika dibutuhkan (**tidak wajib**; AI harus fleksibel mengambil bahan/referensi dari mana pun yang diperintahkan user: URL, folder lain, lampiran chat, atau hasil generate).
 - `output/` — **Lokasi penyimpanan default** apabila user tidak menyebutkan lokasi/jalur tujuan lain saat memberi perintah. Setiap projek dibuatkan folder berurutan dengan format **`Angka3digit_ID Name_Judul Project`**:

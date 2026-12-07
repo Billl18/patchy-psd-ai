@@ -14,8 +14,8 @@ Gunakan skill ini setiap kali user meminta pembuatan **Template Mockup PSD** dar
 > **Prinsip Utama (WAJIB Dipatuhi!)**:
 > 1. **Mutlak 1 File `.psd` Final (+ Preview) Tanpa `Displace` Eksternal**:
 >    - **DILARANG** memakai Smart Filter `Displace` berbasis file map eksternal (`DspF`) maupun meninggalkan file `displacement.psd` di folder output. Semua deformasi wajib tertanam **100% di dalam 1 file `.psd`** (`4×4 Bezier Mesh Warp`, `Linked Multi-Zone Warp`, `Layer Mask`, dan `Shading/Multiply`), sehingga aman di-double-click & diedit ulang berkali-kali di Photoshop maupun Photopea tanpa pop-up file hilang!
-> 2. **Resolusi 2K + Rasio Menyesuaikan Gambar Asli**:
->    - Pertahankan **rasio aspek asli foto sumber secara eksak** pada resolusi **2K** (`max(docW, docH) = 2048 px`; jika sisi terpanjang foto asli `< 2048 px`, pakai skala proporsional hingga `2048 px` atau resolusi asli bila sudah bersih tanpa merusak rasio).
+> 2. **Resolusi & Rasio Mengikuti Foto Asli / Arahan Prompt User**:
+>    - Gunakan resolusi asli foto sumber (atau skala yang ditentukan oleh instruksi user, tetap menjaga kualitas foto tanpa kompresi merusak dan **selalu pertahankan rasio aspek asli foto sumber secara eksak**).
 > 3. **Area Editable Menyeluruh (Full-Surface Smart Object)**:
 >    - Untuk permukaan kain, pakaian, selimut, tas, banner, atau pembungkus, zona Smart Object wajib mencakup **seluruh permukaan objek yang dapat dicetak/didesaini** (dipotong bersih dengan Layer Mask siluet objek) — **bukan** kotak kecil kaku di tengah!
 >    - Dengan cara ini: logo kecil yang ditaruh user di zona datar tetap aman/rata, sedangkan desain/pattern yang diperbesar menyentuh area gelombang/lipatan otomatis melengkung mengikuti kontur permukaan!
@@ -96,7 +96,7 @@ Pilih strategi paling tepat berdasarkan bukti topologi dari langkah #2:
 1. **Uji Grid Penuh (`0%..100%`)**:
    - Buat gambar tes sementara di `scratch/` berisi **grid garis lurus horizontal & vertikal rapat + border tipis penuh** (`0%..100%` kanvas Smart Object).
    - Pasang ke Smart Object, render PNG uji ke `scratch/`, lalu inspeksi secara visual dengan `read_file` dan bandingkan langsung dengan foto asli:
-     - [ ] **Kanvas & Rasio**: Dokumen akhir beresolusi **2K** dengan **rasio aspek eksak** foto asli; area Smart Object mencakup **seluruh permukaan objek**, bukan kotak kecil kaku.
+     - [ ] **Kanvas & Rasio**: Dokumen akhir mempertahankan **rasio aspek eksak** foto asli pada resolusi target; area Smart Object mencakup **seluruh permukaan objek**, bukan kotak kecil kaku.
      - [ ] **Kesesuaian Zona Datar vs Gelombang**: Di bagian foto yang rata/tenang garis grid tidak penyok; di bagian foto yang melengkung atau berlipat garis grid benar-benar berbelok searah bayangan lipatan! *(Jika garis grid masih tampak lurus kaku ditempel sementara kain di bawahnya melekuk → koreksi titik interior `4×4` / zona `Split Mesh` dan uji ulang!)*
      - [ ] **Sambungan & Zero Gap**: Tidak ada celah putih di tepi siluet maupun garis patah di sambungan antar-zona Linked SO; elemen penghalang (burung/tangan) tampil bersih di depan.
 2. **Pasang Desain Placeholder Final**:
