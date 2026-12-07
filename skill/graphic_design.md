@@ -27,9 +27,14 @@ Gunakan skill ini setiap kali user meminta pembuatan **Desain Grafis / Layouting
 
 ---
 
-## Fase 1 — Konsep, Rasio Kanvas, & Hierarki Visual
+## Fase 1 — Analisa Elemen, Konsep, & Hierarki Visual
 
-Sebelum menulis script, petakan 5 keputusan desain ini (mengikuti arahan tema/referensi user bila diberikan):
+Sebelum menulis script, bedah gambar referensi (atau brief/tema user) dan lakukan **analisa komponen modular**:
+
+0. **Analisa Kebutuhan Aset Gambar & Lintas-Skill**:
+   - **Pecah Komponen Desain**: Bedakan elemen mana yang bisa dibangun sebagai vector/shape/teks native di PSD (latar gradasi, card, badge, CTA, tipografi bersih, garis grid) dan elemen mana yang berupa **aset visual kompleks** (foto produk/model, ilustrasi 3D, objek utama, efek cahaya/partikel khusus, background pemandangan/tekstur rumit).
+   - **Generate Aset Per Elemen Bila Dibutuhkan**: Jika di lingkungan tugas tersedia kemampuan **image generation** dan aset visual tersebut belum disediakan sebagai file terpisah, **generate dulu aset gambarnya satu per satu secara terpisah** (misal dengan latar netral/kontras agar mudah di-cutout/mask atau di-blend bersih di PSD), lalu gabungkan di Patchy! *(Wajib patuhi seluruh batasan konten/subjek/busana yang ditetapkan oleh prompt user.)*
+   - **Kolaborasi Lintas-Skill (`Text Effect`)**: Jika desain referensi memakai judul bergaya **Text Effect khusus** (ekstrusi 3D, neon, chrome, gold, emboss, halftone, dll.), **wajib gabungkan prosedur `skill/text_effect.md`** (`1:1 Smart Object`, linked duplicates, & `Black-Knockout Stencil`) pada elemen judul desain tersebut agar tetap 100% *editable* dan autentik!
 
 1. **Format & Resolusi Tajam**:
    - **Feed IG Portrait (paling modern & dominan)**: `1080 × 1350` (atau `2160 × 2700` HD)
