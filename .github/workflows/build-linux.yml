@@ -1,0 +1,165 @@
+name: Build Patchy Linux Binary
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'Patchy-src/**'
+      - '.github/workflows/build-linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Build portable Linux binary (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system build & runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-12 g++-12 ninja-build make binutils patchelf file git ca-certificates curl gettext \
+            python3 python3-pip pkg-config libffi-dev zlib1g-dev xz-utils \
+            libjpeg-turbo8-dev libpng-dev \
+            libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libfontconfig1 libfreetype6 \
+            libdbus-1-3 libglib2.0-0 libcups2 \
+            libxcb1 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 \
+            libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxcb-glx0 libxcb-util1 \
+            libsm6 libice6 libxext6 libxrender1 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            desktop-file-utils xvfb xauth fonts-liberation fonts-dejavu-core locales
+          sudo locale-gen en_US.UTF-8
+          pip3 install --no-cache-dir "cmake==3.31.6" "aqtinstall==3.3.0" "meson==1.7.2" "packaging==24.2"
+
+      - name: Cache Qt 6.8.3 & AI dependencies
+        id: cache-qt-ort
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/qt
+            /opt/deps
+            /opt/appimage-tools
+          key: linux-qt683-ort130-tools-v1
+
+      - name: Install Qt 6.8.3, ONNX Runtime & linuxdeploy tools
+        if: steps.cache-qt-ort.outputs.cache-hit != 'true'
+        run: |
+          sudo mkdir -p /opt/qt /opt/deps /opt/appimage-tools
+          sudo chown -R "$USER":"$USER" /opt/qt /opt/deps /opt/appimage-tools
+
+          aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtimageformats qtpdf -O /opt/qt
+
+          bash Patchy-src/scripts/setup-ai-deps.sh /opt/deps
+
+          cd /opt/appimage-tools
+          curl -fL --retry 3 -o linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          curl -fL --retry 3 -o linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+
+      - name: Cache Patchy GEGL bundle
+        id: cache-gegl
+        uses: actions/cache@v4
+        with:
+          path: Patchy-src/.deps/gegl
+          key: linux-gegl-${{ hashFiles('Patchy-src/scripts/dev/gegl/**') }}
+
+      - name: Build Patchy GEGL bundle
+        if: steps.cache-gegl.outputs.cache-hit != 'true'
+        run: |
+          cd Patchy-src
+          bash scripts/dev/gegl/build-gegl-appimage.sh "$(pwd)"
+
+      - name: Configure & build Patchy (linux-appimage preset)
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          cd Patchy-src
+          cmake --preset linux-appimage
+          cmake --build --preset linux-appimage --target patchy_refresh_build_stamp -j "$(nproc)"
+          cmake --build --preset linux-appimage -j "$(nproc)"
+
+      - name: Stage portable Linux bundle (no FUSE required)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          ROOT="$(pwd)/Patchy-src"
+          APPDIR="$(pwd)/dist-appdir"
+          QT_DIR=/opt/qt/6.8.3/gcc_64
+          TOOLS=/opt/appimage-tools
+          ORT_LIB_DIR=/opt/deps/onnxruntime/1.30.0/linux-x64/lib
+
+          rm -rf "$APPDIR"
+          cmake --install "$ROOT/build/appimage" --prefix "$APPDIR/usr"
+          rm -f "$APPDIR/usr/bin/patchy-mcp"
+          mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/translations"
+          cp -a "$ORT_LIB_DIR"/libonnxruntime.so* "$APPDIR/usr/lib/"
+
+          cp "$ROOT/packaging/linux/appimage/AppRun" /tmp/AppRun
+          chmod 755 /tmp/AppRun
+
+          GEGL_ASIDE=$(mktemp -d /tmp/patchy-gegl.XXXXXX)
+          mv "$APPDIR/usr/lib/patchy/gegl" "$GEGL_ASIDE/gegl"
+
+          export QMAKE="$QT_DIR/bin/qmake"
+          export LD_LIBRARY_PATH="$QT_DIR/lib"
+          export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so"
+          "$TOOLS/linuxdeploy-x86_64.AppImage" --appdir "$APPDIR" \
+            --executable "$APPDIR/usr/bin/patchy" \
+            --library "$APPDIR/usr/lib/libonnxruntime.so.1" \
+            --desktop-file "$APPDIR/usr/share/applications/com.rtsoft.patchy.desktop" \
+            --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/com.rtsoft.patchy.png" \
+            --custom-apprun /tmp/AppRun \
+            --plugin qt
+          unset LD_LIBRARY_PATH
+
+          mv "$GEGL_ASIDE/gegl" "$APPDIR/usr/lib/patchy/gegl"
+          rmdir "$GEGL_ASIDE"
+
+          if [ -f "$APPDIR/AppRun.wrapped" ]; then
+            mv -f "$APPDIR/AppRun.wrapped" "$APPDIR/AppRun"
+          fi
+          rm -rf "$APPDIR/apprun-hooks"
+
+      - name: Smoke test headless Linux binary
+        run: |
+          set -euo pipefail
+          SMOKE=$(mktemp -d /tmp/patchy-smoke.XXXXXX)
+          mkdir -p "$SMOKE/settings"
+          cp Patchy-src/packaging/gegl-smoke.js "$SMOKE/smoke.js"
+          timeout 180 env \
+            QT_QPA_PLATFORM=offscreen \
+            PATCHY_SETTINGS_DIR="$SMOKE/settings" \
+            PATCHY_NO_SOUND=1 \
+            LIBGL_ALWAYS_SOFTWARE=1 \
+            ./dist-appdir/AppRun --headless --run-script "$SMOKE/smoke.js" --script-output "$SMOKE/out.txt"
+          cat "$SMOKE/out.txt"
+          grep -q '\[done\]' "$SMOKE/out.txt"
+          rm -rf "$SMOKE"
+
+      - name: Package portable tarball
+        run: |
+          mkdir -p release-assets
+          tar -czf release-assets/patchy-linux-x86_64.tar.gz -C dist-appdir .
+          ls -lh release-assets/patchy-linux-x86_64.tar.gz
+
+      - name: Publish to GitHub Release (linux-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: linux-latest
+          name: Prebuilt Linux Binary (Latest)
+          body: |
+            Prebuilt portable Linux x86_64 binary for Patchy (`patchy-linux-x86_64.tar.gz`), including Photopea text fix, Smart Object, Mesh Warp, Displace/Stylize Filters, Qt 6.8.3 offscreen plugin, GEGL, and ONNX Runtime.
+            Auto-fetched by `scripts/setup_linux.sh` and `scripts/run_patchy.py`.
+          files: release-assets/patchy-linux-x86_64.tar.gz
+          make_latest: false

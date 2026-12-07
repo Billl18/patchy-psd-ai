@@ -1,0 +1,42 @@
+{
+  "//": "Copy this file to config.local.json (gitignored) and edit for your machine.",
+  "//python": "Python 3.11+ with the packages from requirements.txt; used by start-testy.bat. Omit to use 'python' from PATH.",
+  "python": "C:\\Path\\To\\python.exe",
+
+  "//port": "Dashboard port for start-testy.bat / serve.py.",
+  "port": 8901,
+
+  "//corpus": "Default PSDs for a run: either corpus_file (a text file, one .psd/.psb path per line, absolute or repo-relative, # comments allowed) or corpus_dir (every .psd/.psb directly in that directory). corpus_file wins if both are set. If neither is set, local-test-fixtures/psd in the repo is scanned when it exists.",
+  "corpus_file": "corpus/local.txt",
+  "corpus_dir": "",
+
+  "//editors": "Optional explicit editor paths; omit entries to use the built-in discovery (standard install locations). patchy_native is the Patchy the native import benchmark measures (default: this checkout's build/opt-dev/patchy.exe; a worktree without a build names the main checkout's). aseprite renders sprite references for that benchmark.",
+  "editors": {
+    "patchy": "",
+    "patchy_native": "",
+    "aseprite": "",
+    "krita": "",
+    "gimp": "",
+    "photodemon": "",
+    "photocraft": "",
+    "affinity": "",
+    "chrome": "",
+    "photoshop_progid": "Photoshop.Application"
+  },
+
+  "//photoshop": "Optional. Every COM-registered Photoshop on this PC is found by itself and labeled by its install folder's year (2025, 2026). reference: the one that renders the ground truth (default: what Photoshop.Application resolves to). check: versions that also reopen every resave in every run (the --photoshop flag and the panel override it). installs: add a Photoshop on another machine (host names a hosts entry; remote_label is its label there, default the same) or override a local one (label, progid, exe). hosts: ssh target, the share and the same folder as the host sees it, the console user whose session runs Photoshop, and the host's python (3.11+ with pywin32). See docs/testy-photoshop-versions.md.",
+  "photoshop": {
+    "reference": "",
+    "check": [],
+    "installs": [],
+    "hosts": {},
+    "//installs_example": [{"label": "2025", "host": "psbox", "remote_label": "2025"}],
+    "//hosts_example": {
+      "psbox": {"ssh": "psbox", "share": "\\\\psbox\\C\\temp\\testy-ps", "dir": "C:\\temp\\testy-ps",
+                "user": "you", "python": "C:\\Program Files\\Python313\\python.exe"}
+    }
+  },
+
+  "//build_command": "Shell command (run via 'cmd /s /c') that refreshes the Patchy release build before a run; omit to skip rebuilding when no command fits your setup.",
+  "build_command": ""
+}

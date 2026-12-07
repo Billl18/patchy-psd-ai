@@ -1,0 +1,96 @@
+---
+name: text-effect
+description: >-
+  Universal workflow for building editable 3D/stylized PSD Text Effects in Patchy
+  using a top-most 1:1 Smart Object, linked duplicates, non-destructive stencil
+  compositing, procedural textures, and unified output/ delivery rules.
+---
+
+# Text Effect Skill
+
+Gunakan skill ini setiap kali user meminta pembuatan **Text Effect PSD** dari gambar referensi atau deskripsi gaya apa pun (3D metallic, neon, chrome, gold, grunge, retro, emboss, liquid, comic, dll.).
+
+> **Prinsip Utama**:
+> 1. **1 Master Smart Object di paling atas** dengan seluruh komponen efek memakai duplikat tertaut (`sourceId` sama) agar edit 1 kali langsung memperbarui seluruh efek.
+> 2. **Ukuran Smart Object wajib 1:1 dengan kanvas dokumen utama** (`0, 0, docW, docH`) agar posisi teks/desain baru di dalam Smart Object sesuai persis dengan hasil akhir.
+
+---
+
+## Engine Wajib (Tanpa Compile C++ Manual!)
+
+- **Eksekusi langsung via Runner CLI (Lintas Platform Windows & Linux)**:
+  ```bash
+  python scripts/run_patchy.py <script.js>
+  ```
+  (atau `python3 scripts/run_patchy.py <script.js>` di Linux). Runner ini otomatis memasang font di `fonts/`, menyiapkan `bin/patchy/AppRun` (Linux) atau `Patchy-src/build/opt-dev/patchy.exe` (Windows), menjalankan `--headless --run-script ... --script-output ...`, dan memverifikasi `[done]`.
+- Jika di desktop lokal memakai MCP `patchy`, pastikan menunjuk ke build yang sama (mendukung Photopea text fix, Smart Object, & `layer.warp`).
+- **Dilarang** meng-compile ulang C++ (`cmake`/`ninja`) di tengah sesi tugas AI; gunakan selalu binary prebuilt.
+
+---
+
+## Fase 1 — Analisis Gaya Visual (Sebelum Menulis Script)
+
+Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi user) dan petakan 4 komponen ini:
+1. **Tipografi & Bentuk**: Jenis huruf (bold display/condensed/italic/serif/script), kemiringan, jarak antar huruf, dan apakah butuh lengkungan/distorsi (`layer.warp`).
+2. **Struktur Kedalaman 3D & Bayangan**:
+   - Arah dan jarak ekstrusi (`dx, dy`, jumlah step).
+   - Ada/tidaknya *rim/outline* atas-kiri atau bawah-kanan (mis. gold rim, neon edge, bevel border).
+   - Karakter *drop shadow* (arah, jarak, radius blur, opacity).
+3. **Material & Finishing Permukaan**:
+   - Palet gradasi muka huruf (metallic, glossy, matte, chrome, neon).
+   - Tekstur permukaan (grunge, patina, brushed metal, scratches, noise) dan pantulan kilap (*diagonal gloss / specular highlight / inner bevel*).
+4. **Latar & Pencahayaan Atmosfer**:
+   - Warna/tekstur latar, vignette tepi, serta arah sinar/pendar cahaya (*light rays / radial glow*) di belakang atau sekitar teks.
+
+---
+
+## Fase 2 — Arsitektur Smart Object 1:1 & Layer Stack
+
+### 1. File Sumber Smart Object (`Edit_Text_Here.psd`)
+- **Ukuran Kanvas 1:1 (KRITIS!)**: Buat ukuran `Edit_Text_Here.psd` **sama persis dengan dokumen utama** (mis. `1920 × 1080`) dengan latar **transparan** (`fill: "transparent"`, hapus layer opaque default).
+- **Isi Teks Putih Murni (`#FFFFFF`)**: Gunakan warna `#FFFFFF` agar semua komposisi *stencil*, *subtract*, dan pewarnaan di dokumen utama bekerja konsisten saat user mengganti teks/logo.
+- **Point Text + Centering Eksak**: Pakai *point text* (tanpa *paragraph box* berlebih yang bisa melebar keluar kanvas) dan pusatkan berdasarkan `txtLayer.bounds` agar teks tepat berada di tengah kanvas:
+  ```js
+  var tb = txtLayer.bounds;
+  txtLayer.moveTo((docW - tb.width) / 2, (docH - tb.height) / 2);
+  ```
+
+### 2. Penempatan & Penguncian Ukuran Kanvas (Anti-Mismatch!)
+- Tempatkan master Smart Object di `(x: 0, y: 0, width: docW, height: docH)`.
+- **DILARANG** memanggil `transform({ quad })` pada Smart Object transparan hanya untuk mengepaskan teks di tengah — di Patchy, `transform({ quad })` memetakan *tight pixel bounds* teks sehingga kanvas Smart Object meluas keluar dokumen (`Trnf` jadi `-200, -200` / jauh lebih besar dari kanvas) dan membuat input desain baru sulit dipaskan. Gunakan kemiringan huruf (*italic* / transform pada isi di dalam `Edit_Text_Here.psd`) sambil menjaga `quad` Smart Object tetap `[0, 0, docW, 0, docW, docH, 0, docH]`.
+- **Taruh di Paling Atas**: Letakkan `EDIT TEXT HERE (Smart Object)` di **posisi paling atas root layer stack** (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) supaya teks `#FFFFFF` tidak menutupi efek di bawahnya dan user langsung menemukannya di panel Layers.
+- **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `sourceId` yang sama), lalu digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`.
+
+---
+
+## Fase 3 — Teknik Stencil & Kompositing Non-Destruktif
+
+Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, dan Group (bukan *Layer Styles* `lfx2` langsung), gunakan pola berikut agar rapi, bebas bocor ke latar, dan tetap 100% kompatibel di Photoshop:
+
+1. **Drop Shadow & 3D Extrusion**:
+   - **Drop Shadow**: Duplikat `masterSO`, geser `(dx, dy)`, `blendMode: "subtract"`, tambah `addSmartFilter("patchy.filters.gaussian_blur", { radius })`.
+   - **3D Extrusion**: Buat Group `blendMode: "pass-through"`, isi tumpukan duplikat `masterSO` bertahap dari jauh ke dekat dengan `blendMode: "subtract"` (untuk ekstrusi gelap) atau lewat grup stencil (untuk ekstrusi berwarna/metalik).
+2. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil`)**:
+   - Untuk mencegah warna latar/ekstrusi menembus muka huruf, taruh satu `Face Silhouette Cutout (Linked SO)` (`blendMode: "subtract"`, `opacity: 100`) tepat di bawah grup muka huruf untuk mengosongkan area siluet menjadi `#000000`.
+   - Bungkus grup muka huruf (atau rim) dengan `blendMode: "lighten"` (atau `"screen"` untuk efek cahaya/neon), susun dari bawah ke atas:
+     1. Warna / Gradasi (`addFillLayer`)
+     2. Tekstur / Patina (`overlay` / `soft-light`)
+     3. Glossy Sheen / Inner Bevel (`screen`)
+     4. **Di paling atas grup**, pasang sub-grup **`Stencil` (`blendMode: "multiply"`)** berisi:
+        - `Black Outside` (`addFillLayer`, `#000000` solid) di bawah
+        - `Linked SO` (`#FFFFFF`) di atasnya
+     - Hasilnya: di luar teks menjadi `#000000` (hilang sempurna pada `lighten`/`screen`, nol bocor ke background), di dalam teks menjadi `#FFFFFF` (menampilkan gradasi, tekstur, dan kilap 100% utuh).
+3. **Urutan Stack Eksplisit**:
+   - Selalu susun urutan layer di dalam group maupun root dengan `doc.moveLayers([layer], { parentId })` **satu per satu dari bawah ke atas** (jangan mengandalkan posisi `activeLayer` atau satu pemanggilan array sekaligus).
+4. **Penamaan**: Semua nama layer & group wajib **Bahasa Inggris**.
+
+---
+
+## Fase 4 — Verifikasi & Penyimpanan Output
+
+1. **Render 2 Preview Wajib** (preview Smart Object ke scratch, preview hasil akhir langsung ke folder projek di `output/`) dan inspeksi keduanya dengan `read_file`:
+   - Preview isi `Edit_Text_Here.psd`: pastikan teks putih terpusat rapi di tengah kanvas `1:1` tanpa *bounding box* berlebih.
+   - Preview hasil akhir dokumen utama: pastikan `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, warna/ekstrusi/rim/tekstur/kilap sesuai referensi, dan tidak ada tekstur atau *sheen* yang bocor ke latar.
+2. **Aturan Penyimpanan (`aturan.md`)**:
+   - Simpan ke folder baru di `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya, tanpa `.zip`).
+   - Pastikan **hanya ada 1 file `.psd` hasil akhir** beserta preview-nya di folder projek tersebut (file bantu/tekstur sementara disimpan di scratch/dihapus setelah proses selesai).

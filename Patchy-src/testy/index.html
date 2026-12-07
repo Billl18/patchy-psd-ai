@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Testy - runs</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --text:#d8dade; --dim:#8b8f98; --line:#2e323a;
+          --good:#4fc26b; --warn:#d9a13c; --accent:#5aa2e0; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { padding:16px 26px; border-bottom:1px solid var(--line);
+           display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  #shutdown-testy { background:var(--panel); color:var(--text); border:1px solid var(--line);
+                    border-radius:6px; padding:7px 14px; cursor:pointer; }
+  #shutdown-testy:disabled { color:var(--dim); cursor:default; }
+  #shutdown-note { color:var(--warn); margin-bottom:14px; }
+  #shutdown-note:empty { display:none; }
+  h1 { font-size:18px; margin:0; }
+  h1 span { color:var(--dim); font-weight:400; }
+  main { padding:18px 26px; max-width:1100px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; }
+  th { background:var(--panel); }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .live { color:var(--warn); }
+  .scores { color:var(--dim); font-size:12.5px; }
+  .latest { background:var(--panel); }
+  .hint { color:var(--dim); margin-top:14px; font-size:12.5px; }
+  #new-run { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+             padding:14px 18px; margin-bottom:22px; }
+  #new-run h2 { margin:0 0 8px; font-size:15px; }
+  #run-files { width:100%; min-height:180px; background:var(--bg); color:var(--text);
+               border:1px solid var(--line); border-radius:6px; padding:8px 10px;
+               font:12px Consolas, monospace; box-sizing:border-box; white-space:pre; }
+  #new-run .row { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  #new-run label { font-size:13px; display:flex; gap:5px; align-items:center; }
+  #new-run input[type=number] { width:56px; background:var(--bg); color:var(--text);
+               border:1px solid var(--line); border-radius:4px; padding:3px 6px; }
+  #new-run select { background:var(--bg); color:var(--text); border:1px solid var(--line);
+               border-radius:4px; padding:3px 6px; font-size:13px; }
+  #start-run, #cancel-run, #pause-run, #resume-run, #delete-runs { background:var(--accent);
+               border:0; color:#0d0e10; font-weight:600; padding:7px 18px; border-radius:6px;
+               cursor:pointer; font-size:13px; }
+  #start-run:disabled, #pause-run:disabled, #delete-runs:disabled { background:var(--line);
+               color:var(--dim); cursor:default; }
+  th.sel, td.sel { width:30px; text-align:center; }
+  #runs-toolbar { display:flex; gap:12px; align-items:center; margin:0 0 10px; }
+  #run-errors { color:#d95c4a; font-size:12.5px; margin-top:8px; white-space:pre-line; }
+  #run-skipped { color:var(--warn); font-size:12.5px; margin-top:8px; white-space:pre-line; }
+  #run-note { color:var(--good); font-size:12.5px; margin-top:8px; }
+  #native-imports { margin:0 0 22px; padding:14px 18px; border:1px solid var(--line); border-radius:8px; }
+  #native-imports h2 { font-size:15px; margin:0 0 8px; }
+  #native-imports select, #native-imports button { background:var(--panel); color:var(--text); border:1px solid var(--line);
+    border-radius:4px; padding:5px 9px; }
+  #native-imports button { cursor:pointer; }
+  #native-imports button:disabled { color:var(--dim); cursor:default; }
+  #native-imports ul { padding-left:1.3em; }
+  #native-imports li { margin:4px 0; }
+  #native-imports output { display:block; color:var(--warn); }
+</style>
+</head>
+<body>
+<header><h1>Testy <span>File compatibility runs</span></h1>
+  <button id="shutdown-testy" onclick="shutdownTesty()"
+    title="Finish the current step, save progress, then stop the benchmark and dashboard server">Shut down Testy</button>
+</header>
+<main>
+  <div id="shutdown-note" role="status" aria-live="polite"></div>
+  <section id="new-run">
+    <h2>PSD compatibility</h2>
+    <textarea id="run-files" spellcheck="false"
+      placeholder="one absolute .psd path per line - paste your own list here"></textarea>
+    <div class="row">
+      <span id="editor-boxes"></span>
+      <span id="photoshop-boxes" title="Photoshop versions that reopen every resave; a save any of them refuses is a bad save"></span>
+      <label><input type="checkbox" id="opt-build" checked> rebuild Patchy first</label>
+      <label><input type="checkbox" id="opt-fresh"> ignore caches</label>
+      <label title="Compare the original 32-bit RGB or grayscale document as opened in Patchy and Photoshop"><input type="checkbox" id="opt-float32"> compare 32-bit float pixels</label>
+      <label title="keep images only for files that fail or differ from Photoshop by more than the threshold"><input type="checkbox" id="opt-scan"> scan: keep only flagged, over
+        <input type="number" id="opt-scan-threshold" value="10" min="0" max="100" step="1"> % diff</label>
+      <label title="which comparison drives flagging; the report always shows both numbers">compare
+        <select id="opt-compare">
+          <option value="perceptual" selected>perceptual (structure + color)</option>
+          <option value="strict">byte match (pixels over 6/255)</option>
+        </select></label>
+      <button id="start-run" onclick="startRun()">Start run</button>
+      <button id="pause-run" onclick="pauseRun()" style="display:none; background:var(--warn);">Pause run</button>
+      <button id="cancel-run" onclick="cancelRun()" style="display:none; background:#d95c4a;">Cancel run</button>
+      <button id="resume-run" onclick="resumeRun()" style="display:none; background:var(--good);">Resume</button>
+      <span id="run-state-note" class="scores"></span>
+    </div>
+    <div id="run-errors"></div>
+    <div id="run-skipped"></div>
+    <div id="run-note"></div>
+  </section>
+  <section id="native-imports">
+    <h2>Native format import</h2>
+    <label>Corpus <select id="native-manifest" disabled></select></label>
+    <button id="native-start" type="button" disabled>Run import checks</button>
+    <div class="scores">Patchy is always measured. Also open the files in:
+      <span id="native-editors"></span></div>
+    <div class="scores">
+      <label><input id="native-psd" type="checkbox"> Convert to PSD and check it in Photoshop</label>
+      <label>References <select id="native-reference">
+        <option value="pinned">supplied with the corpus</option>
+        <option value="installed">rendered by GIMP and Aseprite here</option>
+      </select></label>
+    </div>
+    <span id="native-setup" class="scores"></span>
+    <output id="native-message" aria-live="polite"></output>
+    <output id="native-poll-status" aria-live="polite"></output>
+    <ul id="native-runs"></ul>
+  </section>
+  <div id="runs-toolbar">
+    <button id="delete-runs" onclick="deleteRuns()" disabled>Delete selected</button>
+    <span id="delete-note" class="scores"></span>
+  </div>
+  <table><thead><tr><th class="sel"><input type="checkbox" id="sel-all"
+    onchange="toggleAll(this.checked)" title="select all / none"></th>
+  <th>Run</th><th>Files</th><th>Patchy</th><th>Editors (byte match / kept in .psd save)</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="5">loading...</td></tr></tbody></table>
+  <div class="hint">Newest first; the top row links to the latest run. A run without scores is
+  still in progress (its dashboard updates live). Pause stops a run at the next checkpoint and
+  keeps everything finished so far; Resume continues it (it survives restarts and reboots, and
+  works for interrupted runs too). Delete removes the selected runs' directories, deleting only
+  the exact files Testy wrote (anything unexpected is left in place and reported); runs whose
+  directory is already gone are simply removed from this list.</div>
+</main>
+<script>
+"use strict";
+let shuttingDown = false;
+let offline = false;
+let refreshTimer;
+
+function showShutdown(error = "") {
+  if (!shuttingDown) {
+    shuttingDown = true;
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(refreshRunState, 1000);
+  }
+  document.querySelectorAll("button, input, textarea, select").forEach(el => el.disabled = true);
+  document.getElementById("shutdown-testy").textContent = "Shutting down...";
+  document.getElementById("shutdown-note").textContent = error ||
+    "Shutting down Testy. Waiting for the current step to finish and save progress. " +
+    "This can take a few minutes; an unfinished run can be resumed after restarting Testy.";
+}
+
+async function shutdownTesty() {
+  const button = document.getElementById("shutdown-testy");
+  button.disabled = true;
+  try {
+    const response = await fetch("/testy-shutdown", { method: "POST" });
+    if (!response.ok) throw new Error("server returned " + response.status);
+    await response.json();
+    showShutdown();
+    refreshRunState();
+  } catch (error) {
+    button.disabled = false;
+    document.getElementById("shutdown-note").textContent = "Shutdown request failed: " + error;
+  }
+}
+
+function pct(x) { return (100 * x).toFixed(0) + "%"; }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function fetchLines(url) {
+  try {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) return [];
+    return (await response.text()).trim().split("\n").filter(Boolean).map(l => JSON.parse(l));
+  } catch (e) { return []; }
+}
+
+async function loadDefaults() {
+  try {
+    const response = await fetch("/testy-defaults", { cache: "no-store" });
+    if (!response.ok) return;
+    const defaults = await response.json();
+    document.getElementById("run-files").value = defaults.files.join("\n");
+    document.getElementById("editor-boxes").innerHTML = defaults.allEditors.map(key =>
+      "<label><input type='checkbox' class='editor-box' value='" + esc(key) + "'" +
+      (defaults.editors.includes(key) ? " checked" : "") + "> " + esc(key) + "</label>"
+    ).join(" ");
+    // More than one Photoshop: choose which reopen every resave (the reference,
+    // which renders the ground truth, always does). One Photoshop shows nothing.
+    const ps = defaults.photoshop || { installs: [] };
+    document.getElementById("photoshop-boxes").innerHTML = ps.installs.length < 2 ? "" :
+      "reopen resaves in " + ps.installs.map(i => {
+        const reference = i.label === ps.reference;
+        return "<label" + (reference ? " title='the reference: renders the ground truth'" : "") +
+          "><input type='checkbox' class='photoshop-box' value='" + esc(i.label) + "'" +
+          (reference || ps.checks.includes(i.label) ? " checked" : "") + (reference ? " disabled" : "") +
+          "> PS " + esc(i.label) + (i.remote ? " (remote)" : "") + (reference ? " (reference)" : "") + "</label>";
+      }).join(" ");
+  } catch (e) { /* server-less viewing of a copied page */ }
+}
+
+// The ticked Photoshop versions, or null when the panel offers no choice (the run
+// then uses the configured default, like a CLI run without --photoshop).
+function photoshopSelection() {
+  const boxes = [...document.querySelectorAll(".photoshop-box")];
+  return boxes.length ? boxes.filter(b => b.checked).map(b => b.value) : null;
+}
+
+// The New run box remembers what the last started run used (file list and options),
+// so tweak-and-rerun does not mean re-pasting; the configured defaults only fill a
+// form no run was started from yet.
+function saveRunForm() {
+  try {
+    localStorage.setItem("testyNewRun", JSON.stringify({
+      files: document.getElementById("run-files").value,
+      editors: [...document.querySelectorAll(".editor-box:checked")].map(b => b.value),
+      build: document.getElementById("opt-build").checked,
+      fresh: document.getElementById("opt-fresh").checked,
+      float32: document.getElementById("opt-float32").checked,
+      scan: document.getElementById("opt-scan").checked,
+      scanThreshold: document.getElementById("opt-scan-threshold").value,
+      compare: document.getElementById("opt-compare").value,
+      photoshop: photoshopSelection(),
+    }));
+  } catch (e) { /* storage unavailable; defaults still work */ }
+}
+
+function restoreRunForm() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("testyNewRun")); } catch (e) {}
+  if (!saved) return;
+  if (saved.files) document.getElementById("run-files").value = saved.files;
+  if (Array.isArray(saved.editors) && saved.editors.length)
+    document.querySelectorAll(".editor-box").forEach(box => {
+      box.checked = saved.editors.includes(box.value);
+    });
+  document.getElementById("opt-build").checked = !!saved.build;
+  document.getElementById("opt-fresh").checked = !!saved.fresh;
+  document.getElementById("opt-float32").checked = !!saved.float32;
+  document.getElementById("opt-scan").checked = !!saved.scan;
+  if (saved.scanThreshold) document.getElementById("opt-scan-threshold").value = saved.scanThreshold;
+  if (saved.compare === "strict" || saved.compare === "perceptual")
+    document.getElementById("opt-compare").value = saved.compare;
+  if (Array.isArray(saved.photoshop))
+    document.querySelectorAll(".photoshop-box:not(:disabled)").forEach(box => {
+      box.checked = saved.photoshop.includes(box.value);
+    });
+}
+
+let runInProgress = false;
+let runState = null;
+
+async function refreshRunState() {
+  if (offline) return;
+  try {
+    const response = await fetch("/testy-run-state", { cache: "no-store" });
+    if (!response.ok) return;
+    const state = await response.json();
+    if (state.shuttingDown || shuttingDown) {
+      showShutdown(state.shutdownError);
+      return;
+    }
+    runState = state;
+    runInProgress = state.running;
+    document.getElementById("start-run").disabled = state.busy ?? state.running;
+    document.getElementById("cancel-run").style.display = state.running ? "" : "none";
+    const pauseButton = document.getElementById("pause-run");
+    pauseButton.style.display = state.running ? "" : "none";
+    pauseButton.disabled = !!state.pausePending;
+    pauseButton.textContent = state.pausePending ? "Pausing..." : "Pause run";
+    const resumable = !state.running && state.resumable;
+    const resumeButton = document.getElementById("resume-run");
+    resumeButton.style.display = resumable ? "" : "none";
+    if (resumable) resumeButton.textContent = "Resume " + state.resumable.run;
+    document.getElementById("run-state-note").textContent =
+      state.running
+        ? (state.pausePending
+            ? "pausing - the run stops after the current step (everything done so far is kept)"
+            : "a run is in progress (watch it in the table below)")
+        : (resumable
+            ? "run " + state.resumable.run + " is " + state.resumable.state +
+              " and can be resumed where it left off"
+            : "");
+    if (!state.running) {
+      const note = document.getElementById("run-note");
+      if (note.dataset.pending === "1") { note.textContent = ""; note.dataset.pending = ""; }
+    }
+  } catch (e) {
+    if (shuttingDown) {
+      offline = true;
+      clearInterval(refreshTimer);
+      document.getElementById("shutdown-testy").textContent = "Testy offline";
+      document.getElementById("shutdown-note").textContent =
+        "Testy is offline. You can close this tab. To return, launch start-testy.bat, then use Resume for unfinished runs.";
+    }
+  }
+}
+
+function pauseRun() {
+  const button = document.getElementById("pause-run");
+  button.disabled = true;
+  button.textContent = "Pausing...";
+  fetch("/testy-pause-run", { method: "POST" }).then(async response => {
+    const result = await response.json();
+    if (!response.ok)
+      document.getElementById("run-errors").textContent =
+        (result.errors || ["pause failed"]).join("\n");
+    refreshRunState();
+  }).catch(error => {
+    document.getElementById("run-errors").textContent = "pause failed: " + error;
+  });
+}
+
+function resumeRun() {
+  const errorsDiv = document.getElementById("run-errors");
+  errorsDiv.textContent = "";
+  const body = runState && runState.resumable ? { run: runState.resumable.run } : {};
+  fetch("/testy-resume-run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(async response => {
+    const result = await response.json();
+    if (response.ok && result.resumed) {
+      const note = document.getElementById("run-note");
+      note.textContent = "resuming " + result.run + " - it continues where it left off";
+      note.dataset.pending = "1";
+      refreshRunState();
+      refresh();
+    } else {
+      errorsDiv.textContent = (result.errors || ["resume failed"]).join("\n");
+    }
+  }).catch(error => { errorsDiv.textContent = "resume failed: " + error; });
+}
+
+function cancelRun() {
+  fetch("/testy-cancel-run", { method: "POST" }).then(async response => {
+    const result = await response.json();
+    const note = document.getElementById("run-note");
+    note.textContent = result.canceled ? "run canceled" : (result.errors || []).join("; ");
+    note.dataset.pending = "";
+    refreshRunState();
+    refresh();
+  }).catch(error => {
+    document.getElementById("run-errors").textContent = "cancel failed: " + error;
+  });
+}
+
+// Selected run names survive the 5s table re-renders; refresh() prunes names that
+// are no longer listed.
+let selectedRuns = new Set();
+
+function toggleRun(box) {
+  if (box.checked) selectedRuns.add(box.value); else selectedRuns.delete(box.value);
+  updateDeleteButton();
+}
+
+function toggleAll(checked) {
+  document.querySelectorAll(".run-box").forEach(box => {
+    if (box.disabled) return;
+    box.checked = checked;
+    if (checked) selectedRuns.add(box.value); else selectedRuns.delete(box.value);
+  });
+  updateDeleteButton();
+}
+
+function updateDeleteButton() {
+  const button = document.getElementById("delete-runs");
+  button.disabled = selectedRuns.size === 0;
+  button.textContent = selectedRuns.size
+    ? "Delete " + selectedRuns.size + " selected" : "Delete selected";
+  const boxes = [...document.querySelectorAll(".run-box")].filter(b => !b.disabled);
+  document.getElementById("sel-all").checked = boxes.length > 0 && boxes.every(b => b.checked);
+}
+
+function deleteRuns() {
+  const names = [...selectedRuns];
+  const note = document.getElementById("delete-note");
+  if (!names.length) return;
+  if (!confirm("Delete " + names.length + " run(s), including their reports and saved images?\n" +
+               "Only files Testy itself wrote are removed; anything unexpected is left in place."))
+    return;
+  fetch("/testy-delete-runs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ runs: names }),
+  }).then(async response => {
+    const result = await response.json();
+    if (!response.ok) {
+      note.style.color = "var(--warn)";
+      note.textContent = (result.errors || ["delete failed"]).join("; ");
+      return;
+    }
+    const bits = [];
+    if (result.deleted.length) bits.push("deleted " + result.deleted.length + " run(s)");
+    if (result.missing.length) bits.push(result.missing.length + " already gone (unlisted)");
+    if (result.partial.length) bits.push(result.partial.length + " partly deleted");
+    result.warnings.forEach(w => bits.push(w));
+    result.errors.forEach(e => bits.push(e));
+    note.style.color = result.errors.length || result.warnings.length ? "var(--warn)" : "var(--good)";
+    note.textContent = bits.join(" - ") || "nothing deleted";
+    selectedRuns.clear();
+    refresh();
+  }).catch(error => {
+    note.style.color = "var(--warn)";
+    note.textContent = "delete failed: " + error;
+  });
+}
+
+// Paths the server left out of the run (missing files, non-PSD lines). They are a
+// warning, not a failure: a long pasted list usually has a few stale entries, so the
+// run starts without them rather than making the list be hand-pruned first. Only the
+// first few are spelled out; the server log has them all.
+function skippedText(skipped) {
+  if (!skipped || !skipped.length) return "";
+  const shown = skipped.slice(0, 8);
+  const rest = skipped.length - shown.length;
+  return ["skipped " + skipped.length + " unusable path(s):"].concat(shown)
+    .concat(rest > 0 ? ["... and " + rest + " more (see the Testy console)"] : []).join("\n");
+}
+
+function startRun() {
+  const files = document.getElementById("run-files").value
+    .split("\n").map(l => l.trim()).filter(Boolean);
+  const editors = [...document.querySelectorAll(".editor-box:checked")].map(b => b.value);
+  const errorsDiv = document.getElementById("run-errors");
+  const skippedDiv = document.getElementById("run-skipped");
+  const note = document.getElementById("run-note");
+  errorsDiv.textContent = "";
+  skippedDiv.textContent = "";
+  note.textContent = "";
+  fetch("/testy-start-run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      files, editors,
+      skipBuild: !document.getElementById("opt-build").checked,
+      fresh: document.getElementById("opt-fresh").checked,
+      float32: document.getElementById("opt-float32").checked,
+      scan: document.getElementById("opt-scan").checked,
+      scanThreshold: parseFloat(document.getElementById("opt-scan-threshold").value),
+      compare: document.getElementById("opt-compare").value,
+      ...(photoshopSelection() ? { photoshop: photoshopSelection() } : {}),
+    }),
+  }).then(async response => {
+    const result = await response.json();
+    skippedDiv.textContent = skippedText(result.skipped);
+    if (response.ok && result.started) {
+      saveRunForm();
+      note.textContent = "run started on " + result.files + " file(s)" +
+        " - it will appear at the top of the table in a few seconds";
+      note.dataset.pending = "1";
+      refreshRunState();
+    } else {
+      errorsDiv.textContent = (result.errors || ["start failed"]).join("\n");
+    }
+  }).catch(error => { errorsDiv.textContent = "start failed: " + error; });
+}
+
+let nativeRequestPending = false;
+let nativeRefreshId = 0;
+
+async function nativeAction(endpoint, payload) {
+  if (nativeRequestPending || shuttingDown) return;
+  const message = document.getElementById("native-message");
+  nativeRequestPending = true;
+  document.getElementById("native-start").disabled = true;
+  message.textContent = "";
+  try {
+    const response = await fetch(endpoint, {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload)});
+    const result = await response.json();
+    if (!response.ok) throw new Error((result.errors || ["Request failed"]).join(", "));
+  } catch (error) {
+    message.textContent = String(error);
+  } finally {
+    nativeRequestPending = false;
+    await refreshNative();
+    await refreshRunState();
+  }
+}
+
+document.getElementById("native-start").addEventListener("click", () => {
+  const payload = {manifest:document.getElementById("native-manifest").value};
+  const editors = Array.from(document.querySelectorAll("#native-editors input:checked"), box => box.value);
+  if (editors.length) payload.editors = editors;
+  if (document.getElementById("native-psd").checked) payload.psdJudge = true;
+  const reference = document.getElementById("native-reference").value;
+  if (reference !== "pinned") payload.reference = reference;
+  nativeAction("/testy-start-native", payload);
+});
+
+async function refreshNative() {
+  if (shuttingDown || offline) return;
+  const refreshId = ++nativeRefreshId;
+  const pollStatus = document.getElementById("native-poll-status");
+  const list = document.getElementById("native-runs");
+  try {
+    const response = await fetch("/testy-native-state", {cache:"no-store"});
+    if (!response.ok) throw new Error("server returned " + response.status);
+    const state = await response.json();
+    if (refreshId !== nativeRefreshId || shuttingDown) return;
+    pollStatus.textContent = "";
+    const select = document.getElementById("native-manifest");
+    if (JSON.stringify(state.manifests) !== select.dataset.names) {
+      const selected = select.value;
+      select.replaceChildren(...state.manifests.map(name => new Option(name, name)));
+      if (state.manifests.includes(selected)) select.value = selected;
+      select.dataset.names = JSON.stringify(state.manifests);
+    }
+    const editorBox = document.getElementById("native-editors");
+    if (JSON.stringify(state.editors || []) !== editorBox.dataset.keys) {
+      editorBox.replaceChildren(...(state.editors || []).map(editor => {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = editor.key;
+        label.append(box, " " + editor.name + " ");
+        return label;
+      }));
+      editorBox.dataset.keys = JSON.stringify(state.editors || []);
+    }
+    const empty = !state.manifests.length;
+    select.disabled = empty || state.busy;
+    document.getElementById("native-start").disabled = empty || state.busy || nativeRequestPending;
+    document.getElementById("native-setup").textContent = empty
+      ? "Install a corpus with python testy/fetch_native_corpora.py." : "";
+    const signature = JSON.stringify([state.runs, nativeRequestPending]);
+    if (signature === list.dataset.rows) return;
+    list.dataset.rows = signature;
+    const focusId = list.contains(document.activeElement) ? document.activeElement.dataset.control : null;
+    list.replaceChildren(...state.runs.map(run => {
+      const li = document.createElement("li");
+      const label = run.name || run.run;
+      if (run.report) {
+        const link = document.createElement("a");
+        link.href = "runs/" + encodeURIComponent(run.run) + "/report.html";
+        link.dataset.control = "report-" + run.run;
+        link.textContent = label;
+        li.append(link);
+      } else li.append(document.createTextNode(label));
+      li.append(document.createTextNode(" · " + run.run + " · " + run.state +
+        (run.total ? " · " + run.completed + " / " + run.total + " files" : "") + " "));
+      if (run.canStop) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.control = "stop-" + run.run;
+        button.textContent = run.stopPending ? "Stopping…" : "Stop after this file";
+        button.disabled = run.stopPending || nativeRequestPending;
+        button.onclick = () => nativeAction("/testy-stop-native", {run:run.run});
+        li.append(button);
+      }
+      return li;
+    }));
+    if (focusId) Array.from(list.querySelectorAll("[data-control]")).find(el => el.dataset.control === focusId)?.focus();
+  } catch (error) {
+    if (refreshId !== nativeRefreshId || shuttingDown) return;
+    pollStatus.textContent = "Could not load native imports: " + error;
+    document.getElementById("native-manifest").disabled = true;
+    document.getElementById("native-start").disabled = true;
+    list.querySelectorAll("button").forEach(button => button.disabled = true);
+    delete list.dataset.rows;
+  }
+}
+
+async function refresh() {
+  if (offline) return;
+  await Promise.all([refreshRunState(), refreshNative()]);
+  if (shuttingDown) return;
+  const started = await fetchLines("runs/index.jsonl");
+  const finished = await fetchLines("runs/history.jsonl");
+  if (shuttingDown) return;
+  const byName = new Map();
+  started.forEach(entry => byName.set(entry.run, { run: entry.run }));
+  finished.forEach(entry => byName.set(entry.run, entry));
+  const runs = [...byName.values()].sort((a, b) => b.run.localeCompare(a.run));
+  const known = new Set(runs.map(r => r.run));
+  selectedRuns = new Set([...selectedRuns].filter(name => known.has(name)));
+  const rows = document.getElementById("rows");
+  if (!runs.length) {
+    rows.innerHTML = "<tr><td colspan='5'>no runs yet - start one with testy.py</td></tr>";
+    updateDeleteButton();
+    return;
+  }
+  rows.innerHTML = runs.map((r, index) => {
+    const done = r.editors != null;
+    const patchy = done && r.editors.patchy
+      ? pct(r.editors.patchy.render) + " / " + pct(r.editors.patchy.native) : "";
+    // Only the newest history-less run can actually be live (runs never overlap),
+    // and only while the server says one is running; the rest were killed/canceled.
+    const others = done
+      ? Object.keys(r.editors).filter(k => k !== "patchy").map(k =>
+          esc(k) + " " + pct(r.editors[k].render) + "/" + pct(r.editors[k].native)).join(" &middot; ")
+      : (index === 0 && runInProgress
+          ? '<span class="live">' + (runState && runState.pausePending ? "pausing..." : "in progress...") + '</span>'
+          : (runState && runState.resumable && runState.resumable.run === r.run
+              ? '<span class="live">' + esc(runState.resumable.state) + " - resumable</span>"
+              : '<span class="scores">incomplete</span>'));
+    const live = index === 0 && runInProgress;
+    return "<tr" + (index === 0 ? " class='latest'" : "") + "><td class='sel'>" +
+      "<input type='checkbox' class='run-box' value='" + esc(r.run) + "'" +
+      (selectedRuns.has(r.run) ? " checked" : "") +
+      (live ? " disabled title='the live run cannot be deleted'" : "") +
+      " onchange='toggleRun(this)'></td><td><a href='runs/" + esc(r.run) +
+      "/report.html'>" + esc(r.run) + "</a></td><td>" + (r.files ?? "") +
+      "</td><td>" + patchy + "</td><td class='scores'>" + others + "</td></tr>";
+  }).join("");
+  updateDeleteButton();
+}
+loadDefaults().then(restoreRunForm);
+refresh();
+refreshTimer = setInterval(refresh, 5000);
+</script>
+</body>
+</html>

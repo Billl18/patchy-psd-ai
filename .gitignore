@@ -1,0 +1,23 @@
+# Prebuilt runtime & scratch outputs (never commit binaries/cache)
+bin/*
+!bin/.gitkeep
+scratch/
+.cache/
+*.log
+*.tmp
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Ignore Patchy C++ local build artifacts
+Patchy-src/.deps/
+Patchy-src/build/
+Patchy-src/out/
+Patchy-src/testy/runs/
+Patchy-src/testy/cache/
+Patchy-src/testy/corpus/
+Patchy-src/testy/public/
+Patchy-src/local-test-fixtures/
+Patchy-src/local-secrets/
+Patchy-src/test-artifacts/
