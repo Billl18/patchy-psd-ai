@@ -36,3 +36,13 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
   - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Gunakan `python3 scripts/pack_output.py <folder_output>` apabila user atau chat meminta pengiriman dalam bentuk 1 file `.zip` (jangan membuat zip dengan `python3 -c`).
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai.
+
+## 5. Aturan Google Drive Otonom (Auto-Create Tanpa Duplikat)
+Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
+1. Cari folder bernama **`Psd Maker Gemini Web App`** di Google Drive akun yang aktif. Jika **belum ada**, buat dulu; jika **sudah ada**, langsung gunakan (**JANGAN** buat folder duplikat).
+2. Di dalam **`Psd Maker Gemini Web App`**, pastikan tersedia tepat 4 subfolder berikut (cek dulu masing-masing: **buat otomatis hanya yang belum ada**, kalau sudah ada **jangan dibuat ulang**):
+   - `Text Effect`
+   - `Mockup`
+   - `Desain`
+   - `Sudah Di Eksekusi`
+3. Setelah keempat subfolder dipastikan ada, periksa antrean FIFO di `Text Effect`, `Mockup`, dan `Desain`. Bila ketiga folder antrean masih kosong, laporkan ke user bahwa struktur folder Drive sudah siap diisi gambar referensi lalu hentikan task dengan rapi.
