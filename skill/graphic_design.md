@@ -34,12 +34,16 @@ Sebelum menulis script, bedah gambar referensi (atau brief/tema user) dan lakuka
 0. **Analisa Kebutuhan Aset Gambar & Lintas-Skill**:
    - **Pecah Komponen Desain**: Bedakan elemen mana yang bisa dibangun sebagai vector/shape/teks native di PSD (latar gradasi, card, badge, CTA, tipografi bersih, garis grid) dan elemen mana yang berupa **aset visual kompleks** (foto produk/model, ilustrasi 3D, objek utama, efek cahaya/partikel khusus, background pemandangan/tekstur rumit).
    - **Generate Aset Per Elemen Bila Dibutuhkan**: Jika di lingkungan tugas tersedia kemampuan **image generation** dan aset visual tersebut belum disediakan sebagai file terpisah, **generate dulu aset gambarnya satu per satu secara terpisah** (misal dengan latar netral/kontras agar mudah di-cutout/mask atau di-blend bersih di PSD), lalu gabungkan di Patchy! *(Wajib patuhi seluruh batasan konten/subjek/busana yang ditetapkan oleh prompt user.)*
-   - **Kolaborasi Lintas-Skill (`Text Effect`)**: Jika desain referensi memakai judul bergaya **Text Effect khusus** (ekstrusi 3D, neon, chrome, gold, emboss, halftone, dll.), **wajib gabungkan prosedur `skill/text_effect.md`** (`1:1 Smart Object`, linked duplicates, `Black-Knockout Stencil`, dan **`linkGroup` di semua layer efeknya**) dengan aturan UX ketat:
-     - Layer **`[DOUBLE-CLICK] EDIT TEXT HERE`** (`colorLabel: "green"`) **WAJIB tetap diletakkan di urutan PALING ATAS (#1 root panel Layers)** agar tidak tenggelam di dalam group bawah.
-     - **Struktur Dangkal & Anti-Bingung Ganti Warna**:
-       - JANGAN menumpuk grup bersarang berlapis (`Hero Title Text Effect -> Hero Text Face -> ...`); biarkan `Hero Text Face`, `3D Extrusion`, dan `[AUTO] 3D Cutouts & Shadow` mudah dijangkau.
-       - Taruh layer `[COLOR] ... (Double-Click Box)` (`colorLabel: "orange"`) di posisi **paling atas** di dalam masing-masing grup warnanya (`multiply` di atas `[AUTO] Stencil Mask` untuk solid/gradient bersih), pakai `SolidColor` jika warnanya solid 1 warna, dan **DILARANG** membuat layer jebakan `[OPTIONAL COLOR] (blendMode: "color", visible: false)`!
-     - Semua layer `Linked SO` efek judul diberi `linkGroup` yang sama (kecuali `Black Outside` / background penuh) sehingga **user cukup klik & geser layer teratas itu langsung di kanvas utama poster/feed untuk mengatur posisi judul beserta seluruh efek 3D-nya tanpa bolak-balik membuka Smart Object**!
+   - **Headline Utama Tanpa Stencil `Text Effect` (100% Canva, Photoshop, & Photopea Ready!)**:
+     - **DILARANG** memakai teknik `Black-Knockout Stencil` (`Subtract` / `Lighten` / 20+ `Linked SO` `Edit_Text_Here.psd`) di dalam folder/task **`Desain`** — di Canva, kompositing stencil tersebut tidak terbaca sehingga teks headline akan hilang!
+     - Sebagai gantinya, bangun headline agar tetap *pop* dan menarik **hanya dengan Native Text Layer** + teknik yang 100% aman di Canva:
+       1. Gunakan font display tebal (`Montserrat` Black, `Orbitron` Black, `Fruktur`, `Knewave`, `Oi`, `Permanent Marker`) dengan warna solid kontras tinggi (dan boleh pakai 2–3 variasi ukuran/warna antar baris kalimat).
+       2. Jika ingin kesan **3D / tebal ekstra / shadow**, duplikat `Text Layer` tersebut di bawah teks utama dengan warna kontras gelap/aksen dan geser offset `(dx, dy)` beberapa piksel (stacked text shadow / faux-3D text layer — **JANGAN** pakai blend mode `Subtract`, `Lighten`, atau `Linked SO` stencil!).
+   - **WAJIB `Solid Color` untuk Semua Vector Shape (Anti-Hitam di Canva!)**:
+     - **DILARANG** memasang `gradient` fill pada `addShape` (tombol CTA pill, kartu, header kartu, ribbon badge, banner, ikon frame). Saat di-upload ke Canva, Vector Shape dengan *Gradient Fill* (`GdFl`) berubah menjadi **hitam pekat `#000000`**!
+     - Seluruh `addShape` wajib memakai **`{ type: "solid", color: "#..." }`** (`SolidColor`).
+     - Untuk efek glow/gradasi latar atmosfer yang kompleks, gunakan gambar PNG raster (`addSmartObject`) atau layer fill solid bersih — hindari `addFillLayer` gradient atau blend mode eksperimental (`Subtract`, `Color`) di atas shape.
+     - Semua layer warna yang perlu diedit user tetap memakai awalan `[COLOR] ... (Double-Click)` dengan `.colorLabel = "orange"`.
 
 1. **Format & Resolusi Tajam**:
    - **Feed IG Portrait (paling modern & dominan)**: `1080 × 1350` (atau `2160 × 2700` HD)

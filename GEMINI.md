@@ -21,7 +21,7 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
 - **Mockup** (kaos, hoodie, selimut, banner, kemasan, botol, mug, poster, objek bersudut/beroklusi):
   $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/template_mockup.md`** *(wajib **1 file `.psd` final** tanpa `displacement.psd`, Smart Object menyeluruh seluruh permukaan objek, analisa medan relief/gelombang nyata, `4×4` dinamis / Linked Multi-Zone Warp, oklusi masker depan, & loop uji grid)*.
 - **Desain Grafis & Layouting** (poster, feed Instagram, story, banner web/promo, flyer, thumbnail, carousel, layout eye-catching):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/graphic_design.md`**.
+  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/graphic_design.md`** *(100% Canva-compatible: pakai Native Text Layer untuk headline tanpa `Text Effect` stencil `Subtract`/`Lighten`/`Linked SO`, dan wajib `SolidColor` pada semua Vector Shape — dilarang Gradient Shape agar tidak jadi hitam saat di-upload ke Canva)*.
 - **Tugas desain PSD lainnya**:
   $\rightarrow$ Baca & patuhi `aturan.md`.
 
