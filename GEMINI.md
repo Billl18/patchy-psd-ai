@@ -32,18 +32,19 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
 ## 4. Aturan Output, Unattended Mode, & Verifikasi
 - **Anti-Confirmation / Scheduled Tasks Safety**:
   - **DILARANG keras menjalankan `python3 -c "..."`, `bash -c "..."`, `eval`, atau one-liner shell inline** (terutama untuk membuat ZIP atau mengedit file), karena pola tersebut memicu dialog *"flagged as potentially unsafe"* dan menghentikan tugas terjadwal otomatis!
-  - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js`.
-  - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Gunakan `python3 scripts/pack_output.py <folder_output>` apabila user atau chat meminta pengiriman dalam bentuk 1 file `.zip` (jangan membuat zip dengan `python3 -c`).
+  - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js` (JANGAN jalankan perintah multi-baris, `cp`/`mv`, atau chaining `&&`/`;`!).
+  - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd`) dan **`Thumbnail/`** (`.png`) tanpa folder pembungkus ekstra!
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - **UX Ganti Warna Wajib Mudah & Anti-Jebakan**: Setiap layer warna yang boleh diubah user wajib memakai awalan `[COLOR] ... (Double-Click Box)`, diset `layer.colorLabel = "orange"`, memakai `SolidColor` bila warnanya solid (bukan gradasi putih-ke-putih!), diletakkan di **baris paling atas** grupnya (di atas `[AUTO] Stencil Mask`), struktur grup maksimal dangkal, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Saat menyerahkan hasil `.psd`, sertakan **panduan singkat 2 baris** di chat tentang cara edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE`) dan cara cepat ubah semua warna (filter `Name: [COLOR]` -> klik 2× kotak oranye).
+- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Saat menyerahkan hasil `.zip`, unggah ke **`Psd Maker Gemini Web App / Hasil PSD / <Hari>, DD-MM-YYYY/`** (auto-create jika belum ada) **DAN** kirimkan `.zip` tersebut di chat beserta **panduan singkat 2 baris** tentang cara edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE`) dan cara cepat ubah semua warna (filter `Name: [COLOR]` -> klik 2× kotak oranye).
 
 ## 5. Aturan Google Drive Otonom (Auto-Create Tanpa Duplikat)
 Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
 1. Cari folder bernama **`Psd Maker Gemini Web App`** di Google Drive akun yang aktif. Jika **belum ada**, buat dulu; jika **sudah ada**, langsung gunakan (**JANGAN** buat folder duplikat).
-2. Di dalam **`Psd Maker Gemini Web App`**, pastikan tersedia tepat 4 subfolder berikut (cek dulu masing-masing: **buat otomatis hanya yang belum ada**, kalau sudah ada **jangan dibuat ulang**):
+2. Di dalam **`Psd Maker Gemini Web App`**, pastikan tersedia tepat 5 subfolder berikut (cek dulu masing-masing: **buat otomatis hanya yang belum ada**, kalau sudah ada **jangan dibuat ulang**):
    - `Text Effect`
    - `Mockup`
    - `Desain`
+   - `Hasil PSD` *(tujuan upload `.zip` hasil akhir ke dalam folder tanggal WIB `<Hari>, DD-MM-YYYY`!)*
    - `Sudah Di Eksekusi`
-3. Setelah keempat subfolder dipastikan ada, periksa antrean FIFO di `Text Effect`, `Mockup`, dan `Desain`. Bila ketiga folder antrean masih kosong, laporkan ke user bahwa struktur folder Drive sudah siap diisi gambar referensi lalu hentikan task dengan rapi.
+3. Setelah kelima subfolder dipastikan ada, periksa antrean FIFO di `Text Effect`, `Mockup`, dan `Desain`. Bila ketiga folder antrean masih kosong, laporkan ke user bahwa struktur folder Drive sudah siap diisi gambar referensi lalu hentikan task dengan rapi.
