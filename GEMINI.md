@@ -35,7 +35,8 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
   - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js`.
   - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Gunakan `python3 scripts/pack_output.py <folder_output>` apabila user atau chat meminta pengiriman dalam bentuk 1 file `.zip` (jangan membuat zip dengan `python3 -c`).
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai.
+- **UX Ganti Warna Wajib Mudah & Anti-Jebakan**: Setiap layer warna yang boleh diubah user wajib memakai awalan `[COLOR] ... (Double-Click Box)`, diset `layer.colorLabel = "orange"`, memakai `SolidColor` bila warnanya solid (bukan gradasi putih-ke-putih!), diletakkan di **baris paling atas** grupnya (di atas `[AUTO] Stencil Mask`), struktur grup maksimal dangkal, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
+- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Saat menyerahkan hasil `.psd`, sertakan **panduan singkat 2 baris** di chat tentang cara edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE`) dan cara cepat ubah semua warna (filter `Name: [COLOR]` -> klik 2× kotak oranye).
 
 ## 5. Aturan Google Drive Otonom (Auto-Create Tanpa Duplikat)
 Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:

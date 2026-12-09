@@ -80,23 +80,30 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
 1. **Drop Shadow & 3D Extrusion**:
    - **Drop Shadow**: Duplikat `masterSO`, geser `(dx, dy)`, `blendMode: "subtract"`, tambah `addSmartFilter("patchy.filters.gaussian_blur", { radius })`.
    - **3D Extrusion**: Buat Group `blendMode: "pass-through"`, isi tumpukan duplikat `masterSO` bertahap dari jauh ke dekat dengan `blendMode: "subtract"` (untuk ekstrusi gelap) atau lewat grup stencil (untuk ekstrusi berwarna/metalik).
-2. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil`)**:
-   - Untuk mencegah warna latar/ekstrusi menembus muka huruf, taruh satu `Face Silhouette Cutout (Linked SO)` (`blendMode: "subtract"`, `opacity: 100`) tepat di bawah grup muka huruf untuk mengosongkan area siluet menjadi `#000000`.
-   - Bungkus grup muka huruf (atau rim) dengan `blendMode: "lighten"` (atau `"screen"` untuk efek cahaya/neon), susun dari bawah ke atas:
-     1. Warna / Gradasi (`addFillLayer`)
-     2. Tekstur / Patina (`overlay` / `soft-light`)
-     3. Glossy Sheen / Inner Bevel (`screen`)
-     4. **Di paling atas grup**, pasang sub-grup **`Stencil` (`blendMode: "multiply"`)** berisi:
-        - `Black Outside` (`addFillLayer`, `#000000` solid) di bawah
-        - `Linked SO` (`#FFFFFF`) di atasnya
-     - Hasilnya: di luar teks menjadi `#000000` (hilang sempurna pada `lighten`/`screen`, nol bocor ke background), di dalam teks menjadi `#FFFFFF` (menampilkan gradasi, tekstur, dan kilap 100% utuh).
-3. **Urutan Stack Eksplisit**:
+2. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil` dengan Layer Warna di Atas!)**:
+   - Untuk mencegah warna latar/ekstrusi menembus muka huruf, taruh satu `Face Silhouette Cutout (Linked SO)` (`blendMode: "subtract"`, `opacity: 100`, namai `[AUTO] Face Cutout (Do Not Edit)`) tepat di bawah grup muka huruf untuk mengosongkan area siluet menjadi `#000000`.
+   - Bungkus grup muka huruf **`Hero Text Face`** (atau **`3D Extrusion`**, **`Rim Outline`**) dengan `blendMode: "lighten"` (atau `"screen"` untuk efek cahaya/neon), dan **UTAMAKAN SUSUNAN COLOR-FIRST** agar user tidak perlu menggulir melewati belasan layer Stencil:
+     - **Pola Standar Solid / Gradient Bersih (WAJIB untuk muka solid, ekstrusi 3D, dan rim)**:
+       1. *(Bawah)* Sub-grup **`[AUTO] Stencil Mask (Do Not Edit)`** dengan `blendMode: "normal"` berisi `Black Outside` (`#000000`) + `Linked SO` (`#FFFFFF`).
+       2. **PALING ATAS DI DALAM GRUP (Baris #1!)**: Layer warna **`[COLOR] Text Face Color (Double-Click Box)`** / **`[COLOR] 3D Extrusion Color (Double-Click Box)`** dengan `blendMode: "multiply"` dan **`colorLabel = "orange"`**!
+          *(Matematika `lighten(BlackOutside * Color) = Black = transparan`, `lighten(WhiteText * Color) = Color` — jadi hasilnya 100% bebas bocor sekaligus membuat layer `[COLOR]` langsung terpampang di baris paling atas grup!)*
+     - **Pola Efek Metalik/Bertekstur Kompleks** *(hanya jika butuh `Texture (overlay)` / `Gloss (screen)` berlapis di dalam Face)*:
+       1. *(Bawah)* Warna `[COLOR]` (`colorLabel: "orange"`)
+       2. Tekstur / Glossy Sheen (`overlay` / `soft-light` / `screen`)
+       3. *(Atas)* Sub-grup `[AUTO] Stencil Mask (Do Not Edit)` (`blendMode: "multiply"`)
+3. **Urutan Stack Eksplisit & Anti-Nested Maze (Maksimal 1 Level Grup)**:
+   - **DILARANG** membungkus `Hero Text Face` dan `3D Extrusion` ke dalam folder induk bertingkat terlalu dalam (mis. `Poster -> Hero Title Text Effect -> Hero Text Face -> ...`). Di dalam dokumen utama (`Text Effect` maupun `Design`), jaga susunan Text Effect tetap **dangkal & rapi**:
+     1. `[DOUBLE-CLICK] EDIT TEXT HERE` (`colorLabel: "green"` — wajib #1 paling atas di root!)
+     2. `Hero Text Face` (`lighten`, `colorLabel: "orange"` — berisi `[COLOR] Text Face Color` paling atas + `[AUTO] Stencil Mask`)
+     3. `[AUTO] Face Cutout (Do Not Edit)` (`subtract`)
+     4. `3D Extrusion` (`lighten`, `colorLabel: "orange"` — berisi `[COLOR] 3D Extrusion Color` paling atas + `[AUTO] Stencil Mask`)
+     5. `[AUTO] 3D Cutouts & Shadow (Do Not Edit)` (`pass-through`, berisi slice `Extrusion Cutout 1..N` dan `Drop Shadow` agar tidak memenuhi root!)
    - Selalu susun urutan layer di dalam group maupun root dengan `doc.moveLayers([layer], { parentId })` **satu per satu dari bawah ke atas** (jangan mengandalkan posisi `activeLayer` atau satu pemanggilan array sekaligus).
-4. **Penamaan & Penandaan Warna Ramah User (1-Klik Ganti Warna Tanpa Bongkar Rumit)**:
-   - Semua nama layer & group wajib **Bahasa Inggris** dengan struktur dangkal (hindari folder bersarang berlapis-lapis agar mudah ditemukan user awam):
-     - **Label Hijau (`colorLabel: "green"`)**: khusus layer edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE` di urutan #1 paling atas).
-     - **Label Oranye/Kuning (`colorLabel: "orange"` / `"yellow"`)**: wajib diberikan ke setiap layer `Fill`/`Gradient` warna yang boleh diedit user — misalnya `[COLOR] Face Color (Double-Click)`, `[COLOR] Rim Color (Double-Click)`, `[COLOR] Extrusion Color (Double-Click)`, dan `[COLOR] Background Color (Double-Click)`.
-     - **Opsional Quick Recolor Dinamis (Di Bawah `Stencil`)**: Untuk efek gradasi kompleks pada `Face`, tambahkan tepat di bawah sub-grup `Stencil` (masih di dalam grup `Face`, **bukan** di luar `Stencil` agar tetap dinamis mengikuti huruf baru & tidak mengubah background menjadi abu-abu!) 1 layer `[OPTIONAL COLOR] Hue Tint (Turn On & Double-Click)` (`addFillLayer`, `blendMode: "color"`, `visible: false`, `colorLabel: "yellow"`). User cukup menyalakan ikon mata & klik 2× warnanya untuk mengganti nuansa warna huruf secara instan!
+4. **Aturan Wajib Anti-Bingung Ganti Warna (1-Klik Langsung Berubah!)**:
+   - **Wajib `SolidColor` untuk Warna Solid**: Jika muka huruf, 3D extrusion, rim, badge, atau latar berwarna solid / seragam (misal putih, biru solid, merah solid, emas rata), **WAJIB pakai `addFillLayer(..., { type: "solid", color: ... })`** — JANGAN pakai `gradient` 2 stop berwarna sama/putih-putih, karena `SolidColor` langsung membuka 1 jendela *Color Picker* sekali klik! Pakai `gradient` hanya jika desain memang benar-benar butuh gradasi multi-warna.
+   - **DILARANG KERAS MEMBUAT `[OPTIONAL COLOR] ... (blendMode: "color", visible: false)`!** Layer opsional mati dengan blend mode `Color` **tidak mempan di atas warna putih/hitam** dan sering menipu user sehingga dikira ganti warna rusak. Semua warna utama wajib dikontrol langsung lewat layer **`[COLOR] ... (Double-Click Box)`** yang **`visible: true`**!
+   - **WAJIB Pasang `colorLabel` Eksplisit**: Set `.colorLabel = "green"` pada `[DOUBLE-CLICK] EDIT TEXT HERE`, dan `.colorLabel = "orange"` pada **setiap** layer `[COLOR] ...` serta grup induk warnanya (`Hero Text Face`, `3D Extrusion`).
+   - Semua nama layer & group wajib **Bahasa Inggris**.
 
 ---
 
