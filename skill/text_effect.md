@@ -68,8 +68,9 @@ Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) da
   - **Penting**: Layer `Black Outside` (`#000000` pada grup `Stencil`), `Background`, dan lapisan tekstur/fill penuh seukuran kanvas **JANGAN** dimasukkan ke `linkGroup` (biarkan penuh menutupi seluruh kanvas `0..docW × 0..docH`), sehingga sejauh apa pun user menggeser teks efek di workspace utama, tidak ada tepi yang bolong atau bocor ke latar!
 - **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `source uuid` yang sama), digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`, lalu ikut diset `c.linkGroup = 1`.
 
-### 3. Label Tambahan (Jika Diminta di Prompt User)
-- Apabila prompt user meminta teks keterangan header/footer atau watermark bingkai (mis. di grup terpisah `Presentation Labels`), tempatkan di **luar** Smart Object `Edit_Text_Here.psd` dan di luar grup efek 3D utama agar tidak ikut terekstrusi atau berubah ketika teks tengah diedit.
+### 3. Label Keterangan Wajib (`Presentation Labels`)
+- Tempatkan grup terpisah **`Presentation Labels`** tepat di bawah `[DOUBLE-CLICK] EDIT TEXT HERE` (di **luar** Smart Object `Edit_Text_Here.psd` dan di luar grup efek 3D utama agar tidak ikut terekstrusi ketika teks tengah diedit).
+- Wajib menyertakan keterangan yang jelas bahwa file dapat diedit: misal label atas `"Text Effect | PSD file"` dan label bawah **`"Editable Text Effect .psd"`** dengan tipografi rapi kontras tinggi terhadap latar.
 
 ---
 

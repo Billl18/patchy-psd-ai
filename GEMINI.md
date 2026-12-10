@@ -36,15 +36,21 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
   - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`). Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd`) dan **`Thumbnail/`** (`.png`) tanpa folder pembungkus ekstra!
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - **UX Ganti Warna Wajib Mudah & Anti-Jebakan**: Setiap layer warna yang boleh diubah user wajib memakai awalan `[COLOR] ... (Double-Click Box)`, diset `layer.colorLabel = "orange"`, memakai `SolidColor` bila warnanya solid (bukan gradasi putih-ke-putih!), diletakkan di **baris paling atas** grupnya (di atas `[AUTO] Stencil Mask`), struktur grup maksimal dangkal, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Saat menyerahkan hasil `.zip`, unggah ke **`Psd Maker Gemini Web App / Hasil PSD / <Hari>, DD-MM-YYYY/`** (auto-create jika belum ada) **DAN** kirimkan `.zip` tersebut di chat beserta **panduan singkat 2 baris** tentang cara edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE`) dan cara cepat ubah semua warna (filter `Name: [COLOR]` -> klik 2× kotak oranye).
+- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/thumbnail_<Nama>.png`), lalu **kirim `.zip` LANGSUNG DI CHAT SAJA** (tidak perlu unggah ke folder `Hasil PSD` Drive) beserta **panduan singkat 2 baris** tentang cara edit teks (`[DOUBLE-CLICK] EDIT TEXT HERE`) dan cara cepat ubah semua warna (filter `Name: [COLOR]` -> klik 2× kotak oranye).
 
-## 5. Aturan Google Drive Otonom (Auto-Create Tanpa Duplikat)
+## 5. Aturan Google Drive Otonom + Balanced `AUTO MESIN` (Hemat Token)
 Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
-1. Cari folder bernama **`Psd Maker Gemini Web App`** di Google Drive akun yang aktif. Jika **belum ada**, buat dulu; jika **sudah ada**, langsung gunakan (**JANGAN** buat folder duplikat).
-2. Di dalam **`Psd Maker Gemini Web App`**, pastikan tersedia tepat 5 subfolder berikut (cek dulu masing-masing: **buat otomatis hanya yang belum ada**, kalau sudah ada **jangan dibuat ulang**):
+1. Cari folder **`Psd Maker Gemini Web App`** (buat jika belum ada; **jangan duplikat**), lalu pastikan tersedia subfolder:
    - `Text Effect`
    - `Mockup`
    - `Desain`
-   - `Hasil PSD` *(tujuan upload `.zip` hasil akhir ke dalam folder tanggal WIB `<Hari>, DD-MM-YYYY`!)*
-   - `Sudah Di Eksekusi`
-3. Setelah kelima subfolder dipastikan ada, periksa antrean FIFO di `Text Effect`, `Mockup`, dan `Desain`. Bila ketiga folder antrean masih kosong, laporkan ke user bahwa struktur folder Drive sudah siap diisi gambar referensi lalu hentikan task dengan rapi.
+   - `Sudah Di Eksekusi` *(tetap dipakai untuk arsip antrean & penanda `MESIN_`!)*
+2. Periksa antrean FIFO (`createdTime ASC`) di `Text Effect`, `Mockup`, dan `Desain`:
+   - Jika ADA gambar -> kerjakan sesuai skill masing-masing, lalu setelah `.zip` jadi & terkirim di chat, **pindahkan** gambar sumbernya ke **`Sudah Di Eksekusi`**.
+3. **JIKA KETIGA FOLDER ANTREAN KOSONG -> MODE `AUTO MESIN` (Tidak Berhenti Kosong!):**
+   - Query **HANYA 15–30 file berawalan `MESIN_` terbaru** di **`Sudah Di Eksekusi`** (`name contains 'MESIN_'`, `orderBy modifiedTime desc`, batas `25` file — hemat token!).
+   - Gunakan algoritma **Least-Used + Anti-Streak** menyeimbangkan porsi `MESIN_TextEffect_`, `MESIN_Desain_`, dan `MESIN_Mockup_` agar tidak pernah menumpuk di satu jenis saja:
+     - **`Text Effect`**: Rancang efek teks 4K orisinal sesuai tren pasar + **WAJIB** beri grup `Presentation Labels` bertuliskan **`"Editable Text Effect .psd"`** & `"Text Effect | PSD file"`.
+     - **`Desain`**: Rancang desain poster/banner/IG 4K **100% Canva-compatible** (`SolidColor` + Native Text, wanita berhijab sopan).
+     - **`Mockup`**: Generate **1 foto objek produk polos 2K** terlebih dahulu (kaos, kemasan packaging, mug, totebag, botol, dll.) lalu bungkus menjadi 1 `.psd` Smart Object (`skill/template_mockup.md`, tanpa `displacement.psd`).
+   - Setelah `.zip` selesai & dikirim di chat, wajib simpan 1 catatan ringan bernama **`MESIN_<TextEffect|Desain|Mockup>_<slug>.txt`** ke dalam **`Sudah Di Eksekusi`**!

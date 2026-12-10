@@ -16,6 +16,8 @@ This repository serves strictly as the **Engine + Design Skills** for automated/
    - Other PSD work -> Read `aturan.md`.
 4. **Unattended / Output Hygiene**:
    - **Never** run inline `python3 -c`, `bash -c`, or `eval` one-liners (they trigger safety confirmation prompts in unattended/scheduled runs). Write `.js` files and execute `python3 scripts/run_patchy.py <file.js>`.
-   - Deliver **1 final `.psd` + preview** (clean up `scratch/` files; if user or chat requires `.zip`, run `python3 scripts/pack_output.py <Folder>`).
+   - Deliver **1 final `.psd` + preview `.png`** packed via `python3 scripts/pack_output.py <Folder>` (`File Asli/<Name>.psd` + `Thumbnail/thumbnail_<Name>.png`), sent **directly in chat ONLY** (do NOT upload `.zip` to Drive `Hasil PSD`).
+   - Always archive to **`Sudah Di Eksekusi`**: move finished source image there, or in `AUTO MESIN` mode (when `Text Effect`/`Mockup`/`Desain` are all empty), balance `TextEffect`/`Desain`/`Mockup` via Least-Used + Anti-Streak across ONLY the newest 15–30 `MESIN_` entries in `Sudah Di Eksekusi` and save `MESIN_<Type>_<slug>.txt` there.
+   - For `Text Effect`, ALWAYS include clean `Presentation Labels` displaying **`"Editable Text Effect .psd"`**.
    - All PSD layer and group names MUST be in **English**.
    - Prefer fonts bundled in `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) on Linux containers so metrics match.
