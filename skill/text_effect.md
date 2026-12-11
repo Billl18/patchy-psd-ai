@@ -94,10 +94,19 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 
 Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, dan Group (bukan *Layer Styles* `lfx2` langsung), gunakan pola berikut agar rapi, bebas bocor ke latar, dan tetap 100% kompatibel di Photoshop & Photopea:
 
-1. **Drop Shadow & 3D Extrusion**:
-   - **Drop Shadow**: Duplikat `masterSO`, geser `(dx, dy)`, `blendMode: "subtract"`, tambah `addSmartFilter("patchy.filters.gaussian_blur", { radius })`.
-   - **3D Extrusion**: Buat Group `blendMode: "pass-through"`, isi tumpukan duplikat `masterSO` bertahap dari jauh ke dekat dengan `blendMode: "subtract"` (untuk ekstrusi gelap) atau lewat grup stencil (untuk ekstrusi berwarna/metalik).
-2. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil` dengan Layer Warna di Atas!)**:
+1. **Drop Shadow & Shaded 3D Extrusion (JANGAN Flat 1 Warna!)**:
+   - **Drop Shadow**: Duplikat `masterSO`, geser `(dx, dy)` ke bawah/belakang ekstrusi, `blendMode: "subtract"`, tambah `addSmartFilter("patchy.filters.gaussian_blur", { radius })` (di 4K gunakan radius `35–60 px`, opacity `70–85%` agar menyatu lembut di bawah teks, bukan bayangan tipis keras).
+   - **3D Extrusion Bergradasi / Shaded (Bukan Blok Rata!)**:
+     - Buat Group `3D Extrusion` (`blendMode: "lighten"`, `colorLabel: "orange"`) berisi `[AUTO] Stencil Mask` (tumpukan duplikat `masterSO` bertahap `step 1..N` dari ujung terjauh ke muka) + **lapisan warna bergradasi gelap-terang** di baris paling atas grup: gunakan `gradient` (mis. dari warna terang di sisi kena cahaya atas-kiri ke warna gelap/wine/shadow di sisi bawah-kanan, sudut `110°–145°`) atau tambah layer shading `multiply` di atas `[COLOR]` agar dinding 3D punya kedalaman nyata!
+2. **Rim / Bevel 360° Keliling Penuh (Anti-Cuma-1-Sisi!)**:
+   - **KESALAHAN UMUM**: Hanya menggeser 1 buah `Linked SO` ke `(+dx, +dy)` sehingga garis rim/outline emas atau putih **hanya muncul di 1 pojok** dan hilang di sisi lain huruf!
+   - **Teknik Rim Keliling 360° di Patchy**: Di dalam `[AUTO] Stencil Mask` milik grup `Rim Outline` (`blendMode: "lighten"`, taruh di bawah `Hero Text Face` atau di atas `3D Extrusion`), tempatkan **8–12 duplikat `masterSO`** yang digeser melingkar penuh (`radius R` sekitar `10–18 px` di 4K pada sudut `0°, 45°, 90°, ..., 315°` dengan `blendMode: "lighten"` di atas `Black Outside`). Untuk efek bevel logam (gold/chrome) yang lebih hidup, buat 2 lapis rim: **Outer Rim** berwarna metalik gelap/hangat dengan radius lebih lebar (`R + 4 px`) + **Highlight Rim** lebih terang digeser tipis ke arah datang cahaya (`-3, -3 px`).
+3. **Muka Huruf Kaya Saturasi & Kilap Tajam (Anti-Pucat / Washed-Out!)**:
+   - Jaga gradien dasar `[COLOR] Text Face` tetap **jenuh & kontras** (hindari menutup seluruh bagian atas dengan putih pekat `normal` yang membuat warna berubah pucat seperti salmon/krem).
+   - Untuk kilap *glossy/specular* tajam di setengah atas huruf, gunakan layer *highlight* di dalam Face dengan `blendMode: "screen"` atau `"soft-light"` pada **`opacity: 18%–35%`** saja (atau potong dengan lengkungan tajam di dalam `Hero Text Face`) sehingga warna dasar oranye/emas/merahnya tetap keluar pekat seperti gambar referensi!
+4. **Latar & Pendar Cahaya Studio Lebar**:
+   - Sesuaikan lebar **Radial Glow** di latar dengan referensi (umumnya **`60%–85%` lebar kanvas**, berpusat di belakang teks dengan gradasi hangat/kontras yang memudar mulus ke warna tepi gelap — bukan lingkaran ungu kecil di tengah).
+5. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil` dengan Layer Warna di Atas!)**:
    - Untuk mencegah warna latar/ekstrusi menembus muka huruf, taruh satu `Face Silhouette Cutout (Linked SO)` (`blendMode: "subtract"`, `opacity: 100`, namai `[AUTO] Face Cutout (Do Not Edit)`) tepat di bawah grup muka huruf untuk mengosongkan area siluet menjadi `#000000`.
    - Bungkus grup muka huruf **`Hero Text Face`** (atau **`3D Extrusion`**, **`Rim Outline`**) dengan `blendMode: "lighten"` (atau `"screen"` untuk efek cahaya/neon), dan **UTAMAKAN SUSUNAN COLOR-FIRST** agar user tidak perlu menggulir melewati belasan layer Stencil:
      - **Pola Standar Solid / Gradient Bersih (WAJIB untuk muka solid, ekstrusi 3D, dan rim)**:
@@ -129,7 +138,13 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
 1. **Render 2 Preview Wajib** (preview Smart Object ke scratch, preview hasil akhir langsung ke folder projek/lokasi tujuan user) dan inspeksi keduanya dengan `read_file`:
    - Preview isi `Edit_Text_Here.psd`: pastikan resolusi **1:1 sama persis (`docW × docH`)** dan teks putih terpusat rapi di tengah kanvas tanpa *bounding box* berlebih.
    - Preview hasil akhir dokumen utama: pastikan hasil tajam sesuai ukuran kanvas target, `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
-   - **Audit Kemiripan ~90%+ (Anti-3D Asal-Asalan)**: Bandingkan preview akhir Patchy **berdampingan** dengan gambar acuan (`scratch/text_effect_ref.png` atau foto antrean `Text Effect`). Jika ekstrusi 3D terlihat tipis/flat, palet gradien meleset, atau rim/kilau kurang keluar dari referensinya, **perbaiki parameter di `.js` & render ulang** sebelum dikemas `.zip`!
+   - **Audit Kemiripan ~90%+ (Wajib Cek 5 Poin & Perbaiki 1x Sebelum Bungkus `.zip`!)**: Bandingkan preview akhir Patchy **berdampingan** dengan gambar acuan (`scratch/text_effect_ref.png` atau foto antrean `Text Effect`) pada 5 titik kritis ini:
+     1. **Rim / Bevel 360°**: Apakah garis pinggir/bevel melingkari seluruh sisi huruf (bukan hanya nongol di 1 pojok)?
+     2. **Shading 3D Extrusion**: Apakah dinding ekstrusi 3D memiliki gradasi terang-gelap yang realistis (bukan blok warna rata/flat)?
+     3. **Saturasi & Kilap Muka Huruf**: Apakah warna muka huruf tetap pekat/kaya dan kilapnya tajam (tidak pucat/washed-out oleh overlay putih)?
+     4. **Lebar & Warna Radial Glow**: Apakah pendar cahaya latar seluas dan sehangat/sedingin referensi (bukan bulatan kecil di tengah)?
+     5. **Tipografi & Drop Shadow**: Apakah ketebalan font, kemiringan, jarak huruf, dan bayangan lembut di bawah 3D sudah menyatu kuat?
+     *Jika salah satu dari 5 poin di atas masih terasa flat atau meleset dari referensi, **WAJIB perbaiki script `.js` & render ulang** sebelum dikemas `.zip`!*
 2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
    - Jika user menetapkan lokasi/nama/metode pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
    - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya; jika user atau chat meminta dikemas `.zip`, bungkus folder menggunakan `python3 scripts/pack_output.py <folder_output>`).
