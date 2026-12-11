@@ -61,7 +61,21 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 
 ---
 
-## Fase 2 — Arsitektur Smart Object 1:1 & Layer Stack
+## Fase 2 — Arsitektur Smart Object 1:1, Toolkit Modular, & Layer Stack
+
+> **Toolkit Opsional Hemat Token (`scripts/text_effect_kit.js`) — SANGAT DISARANKAN UNTUK EFEK 3D/GLOSSY/METALLIC!**
+> Daripada menulis 150–250 baris boilerplate dari nol (rawan rim cuma 1 sisi atau 3D flat akibat batasan panjang skrip), kamu **boleh memakai & mencampur** helper modular di `scripts/text_effect_kit.js` cukup dengan memanggil `include("../scripts/text_effect_kit.js");` di bagian atas `scratch/job.js`:
+> - `TEKit.createSourceSO(soPath, docW, docH, text, { font, size, bold, italic })`
+> - `TEKit.placeMasterSO(doc, soPath, { linkGroup: 1 })` *(otomatis `[DOUBLE-CLICK] EDIT TEXT HERE`, `green`, 1:1)*
+> - `TEKit.addStudioBackdrop(doc, { centerBg, edgeBg, glowColor, glowScale: 0.82, glowOpacity: 55 })`
+> - `TEKit.addDropShadow(doc, masterSO, { dx, dy, blur: 42, opacity: 82 })`
+> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 26, dx, dy, topColor, bottomColor, angle })` *(atau `paint` custom!)*
+> - `TEKit.addRadialRim360(doc, masterSO, { radius: 13, directions: 12, topColor, midColor, bottomColor, innerCrease: true })` *(otomatis 360° keliling penuh + inner crease cutout!)*
+> - `TEKit.addTextFace(doc, masterSO, { topColor, midColor, bottomColor, gloss: true, glossOpacity: 32 })` *(mengembalikan `{ faceGroup, glossGroup }` sehingga kamu bebas menyisipkan tekstur noise/grunge/particles/custom shape tepat di dalamnya!)*
+> - `TEKit.addPresentationLabels(doc, { topText: "Text Effect | PSD file", bottomText: "Editable Text Effect .psd" })`
+> - `TEKit.keepMasterOnTop(doc, masterSO)` *(WAJIB panggil di baris terakhir sebelum `saveAs` agar `[DOUBLE-CLICK] EDIT TEXT HERE` tetap #1 paling atas!)*
+>
+> **Fleksibilitas 100% Terjaga**: Jika suatu desain butuh efek unik di luar blok di atas (mis. efek kaca bening, es retak, neon outer tube, api organik, warp melengkung), **kamu tetap bebas penuh menambah layer Patchy custom di atas/dalam grup hasil `TEKit` ATAU menulis skrip kustom penuh dari nol!**
 
 ### 1. File Sumber Smart Object (`Edit_Text_Here.psd`)
 - **Ukuran Kanvas 1:1 (KRITIS!)**: Buat ukuran `Edit_Text_Here.psd` **sama persis dengan dokumen utama (`docW × docH`)** dengan latar **transparan** (`fill: "transparent"`, hapus layer opaque default). Jangan pernah memakai resolusi Smart Object yang lebih kecil dari dokumen utama!
