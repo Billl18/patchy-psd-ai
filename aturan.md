@@ -23,6 +23,7 @@
     3. `Design`
   - **Penomoran urut global**: Angka 3 digit selalu mengurut berkesinambungan di seluruh `output/` (`001`, `002`, `003`, ...), tidak di-reset per `ID Name`.
   - Gambar preview (`.png`/`.jpg`) dan **1 file `.psd` hasil akhir** disimpan langsung di folder projek tersebut tanpa membuat subfolder lagi dan tanpa file sementara yang tercecer.
+  - **Penamaan File `.psd` Wajib Berawalan Kategori**: **`Text Effect_<Judul>.psd`**, **`Mockup_<Judul>.psd`**, atau **`Desain_<Judul>.psd`** (serta thumbnail & `.zip` mengikuti awalan yang sama).
 
 ## Alur Kerja Standar Agen
 1. Baca perintah user dengan cermat — ikuti seluruh arahan khusus user (sumber referensi, tema, jadwal, ukuran khusus, atau tujuan pengiriman).
