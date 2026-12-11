@@ -31,7 +31,8 @@ Gunakan skill ini setiap kali user meminta pembuatan **Desain Grafis / Layouting
 
 Sebelum menulis script, bedah gambar referensi (atau brief/tema user) dan lakukan **analisa komponen modular**:
 
-0. **Analisa Kebutuhan Aset Gambar & Lintas-Skill**:
+0. **Analisa Kebutuhan Aset Gambar, Referensi Konsep, & Lintas-Skill**:
+   - **Generate Gambar Konsep Utama Terlebih Dahulu saat `AUTO MESIN`**: Sebelum mulai menulis skrip `.js` ketika tidak ada referensi dari folder antrean, **generate dulu 1 gambar komposisi poster/banner/feed konsep (`scratch/design_ref.png`)** yang estetik sesuai tren pasar (dan berbeda visual dari `6–10` gambar `MESIN_*.png` di `Sudah Di Eksekusi`). Analisa kembali palet 60-30-10, grid layout, dan hierarki visualnya sebagai acuan **~80%** sebelum membangun ke Patchy!
    - **Pecah Komponen Desain**: Bedakan elemen mana yang bisa dibangun sebagai vector/shape/teks native di PSD (latar gradasi, card, badge, CTA, tipografi bersih, garis grid) dan elemen mana yang berupa **aset visual kompleks** (foto produk/model, ilustrasi 3D, objek utama, efek cahaya/partikel khusus, background pemandangan/tekstur rumit).
    - **Generate Aset Per Elemen Bila Dibutuhkan**: Jika di lingkungan tugas tersedia kemampuan **image generation** dan aset visual tersebut belum disediakan sebagai file terpisah, **generate dulu aset gambarnya satu per satu secara terpisah** (misal dengan latar netral/kontras agar mudah di-cutout/mask atau di-blend bersih di PSD), lalu gabungkan di Patchy! *(Wajib patuhi seluruh batasan konten/subjek/busana yang ditetapkan oleh prompt user.)*
    - **Headline Utama Tanpa Stencil `Text Effect` (100% Canva, Photoshop, & Photopea Ready!)**:
