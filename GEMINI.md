@@ -34,18 +34,18 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
   - **DILARANG keras menjalankan `python3 -c "..."`, `bash -c "..."`, `eval`, atau one-liner shell inline** (terutama untuk membuat ZIP atau mengedit file), karena pola tersebut memicu dialog *"flagged as potentially unsafe"* dan menghentikan tugas terjadwal otomatis!
   - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js` (JANGAN jalankan perintah multi-baris, `cp`/`mv`, atau chaining `&&`/`;`!).
   - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`).
-- **Penamaan File Wajib Awalan Kategori**:
-  - **Text Effect**: `Text Effect_<Judul>.psd` (mis. `Text Effect_Neon_Cyber_2026.psd`), thumbnail `thumbnail_Text Effect_<Judul>.png`, dan arsip `Text Effect_<Judul>.zip`.
-  - **Mockup**: `Mockup_<Judul>.psd`, thumbnail `thumbnail_Mockup_<Judul>.png`, dan arsip `Mockup_<Judul>.zip`.
-  - **Desain**: `Desain_<Judul>.psd`, thumbnail `thumbnail_Desain_<Judul>.png`, dan arsip `Desain_<Judul>.zip`.
-- Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd` terkompres `ZIP_DEFLATED`) dan **`Thumbnail/`** (`.png`) tanpa folder pembungkus ekstra!
+- **Penamaan File Wajib Awalan Kategori & Thumbnail `01_` Etalase**:
+  - **Text Effect**: `Text Effect_<Judul>.psd` (mis. `Text Effect_Neon_Cyber_2026.psd`), thumbnail **`01_Text Effect_<Judul>.png`**, dan arsip `Text Effect_<Judul>.zip`.
+  - **Mockup**: `Mockup_<Judul>.psd`, thumbnail **`01_Mockup_<Judul>.png`**, dan arsip `Mockup_<Judul>.zip`.
+  - **Desain**: `Desain_<Judul>.psd`, thumbnail **`01_Desain_<Judul>.png`**, dan arsip `Desain_<Judul>.zip`.
+- Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd` terkompres `ZIP_DEFLATED`) dan **`Thumbnail/`** (`01_<Nama>.png`) tanpa folder pembungkus ekstra!
 - **WAJIB Buat Gambar Perbandingan 1 Frame (`make_comparison.py`)**:
   ```bash
-  python3 scripts/make_comparison.py --ref <ref_nanobanana_atau_antrean> --result <folder_output>/thumbnail_<Nama>.png --out scratch/comparison_<slug>.png
+  python3 scripts/make_comparison.py --ref <ref_nanobanana_atau_antrean> --result <folder_output>/01_<Nama>.png --out scratch/comparison_<slug>.png
   ```
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - **UX Ganti Warna Wajib Mudah & Anti-Jebakan**: Setiap layer warna yang boleh diubah user wajib memakai awalan `[COLOR] ... (Double-Click Box)`, diset `layer.colorLabel = "orange"`, memakai `SolidColor` bila warnanya solid (bukan gradasi putih-ke-putih!), diletakkan di **baris paling atas** grupnya (di atas `[AUTO] Stencil Mask`), struktur grup maksimal dangkal, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/thumbnail_<Nama>.png`), unggah `.zip` ke folder tanggal **`Hasil PSD / <Hari>, DD-MM-YYYY/`** di Google Drive, **DAN kirim `.zip` + tampilkan langsung gambar perbandingan `scratch/comparison_<slug>.png` di chat**! Di chat **tidak perlu ringkasan panjang** — cukup tulis **`"Sudah beres."`** (atau maksimal info filter `Name: [COLOR]` & `[DOUBLE-CLICK]` 1–2 baris singkat).
+- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/01_<Nama>.png`), unggah `.zip` ke folder tanggal **`Hasil PSD / <Hari>, DD-MM-YYYY/`** di Google Drive, **DAN kirim `.zip` + tampilkan langsung gambar perbandingan `scratch/comparison_<slug>.png` di chat**! Di chat **tidak perlu ringkasan panjang** — cukup tulis **`"Sudah beres."`** (atau maksimal info filter `Name: [COLOR]` & `[DOUBLE-CLICK]` 1–2 baris singkat).
 
 ## 5. Aturan Google Drive Otonom + Balanced `AUTO MESIN` (Hemat Token)
 Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
