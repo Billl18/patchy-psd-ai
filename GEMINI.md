@@ -50,7 +50,7 @@ Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
 3. **JIKA KETIGA FOLDER ANTREAN KOSONG -> MODE `AUTO MESIN` (Tidak Berhenti Kosong!):**
    - Query **HANYA 15–30 file berawalan `MESIN_` terbaru** di **`Sudah Di Eksekusi`** (`name contains 'MESIN_'`, `orderBy modifiedTime desc`, batas `25` file — hemat token!).
    - Gunakan algoritma **Least-Used + Anti-Streak** menyeimbangkan porsi `MESIN_TextEffect_`, `MESIN_Desain_`, dan `MESIN_Mockup_` agar tidak pernah menumpuk di satu jenis saja:
-     - **`Text Effect`**: Rancang efek teks 4K orisinal sesuai tren pasar + **WAJIB** beri grup `Presentation Labels` bertuliskan **`"Editable Text Effect .psd"`** & `"Text Effect | PSD file"`.
+     - **`Text Effect`**: WAJIB rancang prompt gambar *text effect* ahli -> *generate* gambar acuan **`scratch/text_effect_ref.png`** terlebih dahulu -> rekonstruksi ke `.psd` 4K dengan target **~90%+ kemiripan visual** terhadap gambar tersebut + **WAJIB** beri grup `Presentation Labels` bertuliskan **`"Editable Text Effect .psd"`** & `"Text Effect | PSD file"`.
      - **`Desain`**: Rancang desain poster/banner/IG 4K **100% Canva-compatible** (`SolidColor` + Native Text, wanita berhijab sopan).
      - **`Mockup`**: Generate **1 foto objek produk polos 2K** terlebih dahulu (kaos, kemasan packaging, mug, totebag, botol, dll.) lalu bungkus menjadi 1 `.psd` Smart Object (`skill/template_mockup.md`, tanpa `displacement.psd`).
    - Setelah `.zip` selesai & dikirim di chat, wajib simpan 1 catatan ringan bernama **`MESIN_<TextEffect|Desain|Mockup>_<slug>.txt`** ke dalam **`Sudah Di Eksekusi`**!

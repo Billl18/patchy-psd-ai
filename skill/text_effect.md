@@ -29,10 +29,26 @@ Gunakan skill ini setiap kali user meminta pembuatan **Text Effect PSD** dari ga
 
 ---
 
+## Fase 0 — Wajib Prompt Ahli & Generate Gambar Referensi (`AUTO MESIN` / Tanpa Gambar)
+
+Jika task berasal dari **`AUTO MESIN`** (belum ada gambar referensi di folder `Text Effect`), **DILARANG langsung menebak atau membuat teks 3D asal-asalan di Patchy!** Ikuti langkah wajib ini terlebih dahulu:
+1. **Rancang Prompt Gambar Text Effect Kelas Komersial**:
+   Susun prompt generasi gambar yang sangat spesifik, kaya material, namun **tetap terstruktur rapi** agar bisa direkonstruksi presisi (~90%+) di Patchy PSD:
+   - **Teks & Tipografi**: Pilih 1–2 kata pendek berenergi komersial bebas merek (mis. `"CYBER"`, `"RETRO"`, `"GOLD"`, `"FROST"`, `"CRUSH"`, `"JUICY"`), jenis font display tebal (heavy slab, futuristic techno, chunky retro script, comic bold), serta gaya lengkung/kemiringan ringan.
+   - **Material & Finishing Muka Huruf**: Jelaskan detail material nyata (mis. *brushed glossy gold gradient*, *neon magenta-cyan chrome reflection*, *glossy candy enamel with inner specular sheen*, *3D retro comic halftone*) + arah sorot kilau.
+   - **Ekstrusi 3D, Bevel, & Rim**: Tentukan arah & kedalaman ekstrusi 3D (*deep chunky 3D down-right extrusion*), garis pembatas (*bright metallic rim/bevel edge*), serta *soft drop shadow* kontras.
+   - **Atmosfer Studio Bersih**: Gunakan latar gradien/radial glow dramatis dengan warna kontras (*dark studio slate / deep indigo / warm sunset backdrop*) **tanpa teks kecil tambahan atau latar foto ramai**, agar bersih untuk di-stencil ke `.psd` (`4K`).
+2. **Generate & Simpan Gambar Referensi**:
+   - Panggil generator gambar memakai prompt di atas dan simpan hasilnya ke **`scratch/text_effect_ref.png`**.
+3. **Wajib Ikuti Gambar Tersebut ~90%+**:
+   - Jadikan **`scratch/text_effect_ref.png`** sebagai **acuan utama (~90%+ kemiripan visual)** — serap bentuk huruf, proporsi lebar-tinggi, arah/tebal ekstrusi 3D, gradasi muka, warna rim, tekstur/highlight, hingga suasana latarnya ke dalam script Patchy!
+
+---
+
 ## Fase 1 — Analisis Gaya Visual (Sebelum Menulis Script)
 
-Inspeksi gambar referensi dengan `read_file` (atau bedah deskripsi/tema user) dan petakan 4 komponen ini, sambil menskalakan seluruh dimensi & radius secara proporsional dengan ukuran kanvas target:
-1. **Tipografi & Bentuk**: Jenis huruf (bold display/condensed/italic/serif/script), kemiringan, jarak antar huruf, dan apakah butuh lengkungan/distorsi (`layer.warp`). Sesuaikan ukuran font dengan proporsi kanvas utama agar dominan di tengah.
+Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_effect_ref.png`** dengan `read_file` dan petakan 4 komponen ini, sambil menskalakan seluruh dimensi & radius secara proporsional dengan ukuran kanvas target:
+1. **Tipografi & Bentuk**: Jenis huruf (bold display/condensed/italic/serif/script — pilih font paling mendekati dari `fonts/` atau sistem), kemiringan, jarak antar huruf, dan apakah butuh lengkungan/distorsi (`layer.warp`). *(Jika dari folder antrean `Text Effect`: ganti kata utama dengan kata baru; jika dari `scratch/text_effect_ref.png` mode `AUTO MESIN`: pakai kata yang sudah direncanakan di prompt konsep agar proporsinya match ~90%+).*
 2. **Struktur Kedalaman 3D & Bayangan**:
    - Arah dan jarak ekstrusi (`dx, dy`, jumlah step — sesuaikan dengan resolusi kanvas).
    - Ada/tidaknya *rim/outline* atas-kiri atau bawah-kanan (mis. gold rim, neon edge, bevel border).
@@ -113,6 +129,7 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
 1. **Render 2 Preview Wajib** (preview Smart Object ke scratch, preview hasil akhir langsung ke folder projek/lokasi tujuan user) dan inspeksi keduanya dengan `read_file`:
    - Preview isi `Edit_Text_Here.psd`: pastikan resolusi **1:1 sama persis (`docW × docH`)** dan teks putih terpusat rapi di tengah kanvas tanpa *bounding box* berlebih.
    - Preview hasil akhir dokumen utama: pastikan hasil tajam sesuai ukuran kanvas target, `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
+   - **Audit Kemiripan ~90%+ (Anti-3D Asal-Asalan)**: Bandingkan preview akhir Patchy **berdampingan** dengan gambar acuan (`scratch/text_effect_ref.png` atau foto antrean `Text Effect`). Jika ekstrusi 3D terlihat tipis/flat, palet gradien meleset, atau rim/kilau kurang keluar dari referensinya, **perbaiki parameter di `.js` & render ulang** sebelum dikemas `.zip`!
 2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
    - Jika user menetapkan lokasi/nama/metode pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
    - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya; jika user atau chat meminta dikemas `.zip`, bungkus folder menggunakan `python3 scripts/pack_output.py <folder_output>`).
