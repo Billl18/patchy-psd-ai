@@ -25,7 +25,7 @@ Workspace siap-pakai untuk AI Coding Agent (termasuk **Gemini Web App mode "Tuga
 Cukup clone repository ini di mode **Tugas**, lalu berikan perintah seperti:
 - *"Buatkan text effect neon chrome bertuliskan CYBER 2026"* -> AI otomatis membaca `GEMINI.md` -> `aturan.md` -> `skill/text_effect.md`.
 - *"Buatkan template mockup kaos dari gambar ini"* -> AI otomatis membaca `GEMINI.md` -> `aturan.md` -> `skill/template_mockup.md`.
-- Mendukung antrean FIFO Google Drive (`Text Effect`, `Mockup`, `Desain` + arsip `Sudah Di Eksekusi`) serta **`AUTO MESIN`** seimbang berbasis 15–30 catatan `MESIN_` terakhir saat antrean kosong, dengan pengiriman `.zip` (`File Asli/` + `Thumbnail/`) langsung di chat!
+- Mendukung antrean FIFO Google Drive (`Text Effect`, `Mockup`, `Desain` + `Hasil PSD / <Hari>, DD-MM-YYYY` + arsip perbandingan visual `Sudah Di Eksekusi`) serta **`AUTO MESIN`** seimbang berbasis `15–25` entri `MESIN_` (`6–10` PNG visual) saat antrean kosong, dengan pengiriman `.zip` (`File Asli/` terkompres + `Thumbnail/`) ke folder tanggal GDrive **dan** langsung di chat beserta gambar perbandingan Referensi vs Hasil!
 
 AI akan langsung mengeksekusi:
 ```bash

@@ -15,7 +15,7 @@ from pathlib import Path
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 MASTER_EXTS = {".psd", ".psb", ".mp4", ".ttf", ".otf", ".pdf", ".glb", ".stl", ".3mf", ".step", ".obj"}
-SKIP_SUBSTRINGS = ("qa_sheet", "clip_audit", "preview_sheet", ".opt.", "listing_info")
+SKIP_SUBSTRINGS = ("qa_sheet", "clip_audit", "preview_sheet", "comparison", ".opt.", "listing_info")
 
 
 def should_skip(path: Path) -> bool:

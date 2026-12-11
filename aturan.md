@@ -32,5 +32,5 @@
    - Mockup $\rightarrow$ `skill/template_mockup.md`
    - Poster / Feed IG / Banner / Flyer / Desain grafis umum $\rightarrow$ `skill/graphic_design.md`
 3. Eksekusi **Patchy CLI headless** lewat `python scripts/run_patchy.py <script.js>` (atau `python3 scripts/run_patchy.py <script.js>` di Linux). **Semua nama layer & group wajib Bahasa Inggris**.
-4. Render hasil uji visual (`.png`/`.jpg`) dan periksa kualitasnya secara kritis dengan `read_file` / `get_preview`.
-5. Bersihkan file sementara di `scratch/` dan serahkan/simpan **1 file `.psd` final (+ preview)** sesuai tujuan yang diminta user (atau default ke `output/<Angka3digit>_<ID Name>_<Judul Project>/`).
+4. Render hasil uji visual (`.png`/`.jpg`) dan periksa kualitasnya secara kritis dengan `read_file` / `get_preview`, lalu buat gambar perbandingan berdampingan (`python3 scripts/make_comparison.py --ref <ref_img> --result <thumbnail_img> --out scratch/comparison_<slug>.png`).
+5. Bersihkan file sementara di `scratch/` dan serahkan **1 `.zip` (`File Asli/` + `Thumbnail/`)** ke Google Drive **`Hasil PSD / <Hari>, DD-MM-YYYY/`** serta kirim `.zip` + tampilkan gambar perbandingan di chat (arsipkan perbandingan ke `Sudah Di Eksekusi`).

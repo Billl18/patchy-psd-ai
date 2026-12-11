@@ -39,9 +39,13 @@ Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis 
   - **Mockup**: `Mockup_<Judul>.psd`, thumbnail `thumbnail_Mockup_<Judul>.png`, dan arsip `Mockup_<Judul>.zip`.
   - **Desain**: `Desain_<Judul>.psd`, thumbnail `thumbnail_Desain_<Judul>.png`, dan arsip `Desain_<Judul>.zip`.
 - Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd` terkompres `ZIP_DEFLATED`) dan **`Thumbnail/`** (`.png`) tanpa folder pembungkus ekstra!
+- **WAJIB Buat Gambar Perbandingan 1 Frame (`make_comparison.py`)**:
+  ```bash
+  python3 scripts/make_comparison.py --ref <ref_nanobanana_atau_antrean> --result <folder_output>/thumbnail_<Nama>.png --out scratch/comparison_<slug>.png
+  ```
 - Semua nama layer dan group wajib dalam **Bahasa Inggris**.
 - **UX Ganti Warna Wajib Mudah & Anti-Jebakan**: Setiap layer warna yang boleh diubah user wajib memakai awalan `[COLOR] ... (Double-Click Box)`, diset `layer.colorLabel = "orange"`, memakai `SolidColor` bila warnanya solid (bukan gradasi putih-ke-putih!), diletakkan di **baris paling atas** grupnya (di atas `[AUTO] Stencil Mask`), struktur grup maksimal dangkal, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/thumbnail_<Nama>.png`), lalu **kirim `.zip` LANGSUNG DI CHAT SAJA** (tidak perlu unggah ke folder `Hasil PSD` Drive). Di chat **tidak perlu ringkasan panjang** — cukup tulis **`"Sudah beres."`** (atau maksimal info filter `Name: [COLOR]` & `[DOUBLE-CLICK]` 1–2 baris singkat).
+- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/thumbnail_<Nama>.png`), unggah `.zip` ke folder tanggal **`Hasil PSD / <Hari>, DD-MM-YYYY/`** di Google Drive, **DAN kirim `.zip` + tampilkan langsung gambar perbandingan `scratch/comparison_<slug>.png` di chat**! Di chat **tidak perlu ringkasan panjang** — cukup tulis **`"Sudah beres."`** (atau maksimal info filter `Name: [COLOR]` & `[DOUBLE-CLICK]` 1–2 baris singkat).
 
 ## 5. Aturan Google Drive Otonom + Balanced `AUTO MESIN` (Hemat Token)
 Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
@@ -49,13 +53,14 @@ Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
    - `Text Effect`
    - `Mockup`
    - `Desain`
-   - `Sudah Di Eksekusi` *(tetap dipakai untuk arsip antrean & penanda `MESIN_`!)*
+   - `Hasil PSD` *(folder tanggal WIB `<Hari>, DD-MM-YYYY` berisi file `.zip`)*
+   - `Sudah Di Eksekusi` *(tetap dipakai untuk arsip antrean & penanda `MESIN_` perbandingan visual!)*
 2. Periksa antrean FIFO (`createdTime ASC`) di `Text Effect`, `Mockup`, dan `Desain`:
-   - Jika ADA gambar -> kerjakan sesuai skill masing-masing, lalu setelah `.zip` jadi & terkirim di chat, **pindahkan** gambar sumbernya ke **`Sudah Di Eksekusi`**.
+   - Jika ADA gambar -> kerjakan sesuai skill masing-masing, buat `scratch/comparison_<slug>.png`, unggah `.zip` ke **`Hasil PSD / <Hari>, DD-MM-YYYY/`** + kirim `.zip` & gambar perbandingan di chat, lalu **pindahkan** gambar sumbernya ke **`Sudah Di Eksekusi`** sekaligus unggah `scratch/comparison_<slug>.png` dinamai **`COMPARE_<TextEffect|Desain|Mockup>_<slug>.png`**.
 3. **JIKA KETIGA FOLDER ANTREAN KOSONG -> MODE `AUTO MESIN` (Tidak Berhenti Kosong!):**
    - Query **HANYA `15–25` file berawalan `MESIN_` terbaru** di **`Sudah Di Eksekusi`** (`name contains 'MESIN_'`, `orderBy modifiedTime desc`, batas `25` file), lalu **buka & inspeksi visual `6–10` gambar `MESIN_*.png` terbaru** agar karya baru tidak mirip secara visual dengan hasil sebelumnya!
    - Gunakan algoritma **Least-Used + Anti-Streak** menyeimbangkan porsi `MESIN_TextEffect_`, `MESIN_Desain_`, dan `MESIN_Mockup_` agar tidak pernah menumpuk di satu jenis saja:
      - **`Text Effect`**: WAJIB rancang prompt gambar *text effect* ahli -> *generate* gambar acuan **`scratch/text_effect_ref.png`** terlebih dahulu -> rekonstruksi ke `.psd` 4K dengan target **~90%+ kemiripan visual** terhadap gambar tersebut + **WAJIB** beri grup `Presentation Labels` bertuliskan **`"Editable Text Effect .psd"`** & `"Text Effect | PSD file"`.
      - **`Desain`**: WAJIB rancang prompt komposisi desain tren pasar -> *generate* gambar acuan visual **`scratch/design_ref.png`** terlebih dahulu (atau *remix* visual fleksibel dari `MESIN_*.png`) -> analisa ulang tata letak, palet, & komponennya lalu bangun `.psd` **~80% setia** di kanvas 4K **100% Canva-compatible** (`SolidColor` + Native Text, wanita berhijab sopan).
      - **`Mockup`**: Generate **1 foto objek produk polos 2K** terlebih dahulu (kaos, kemasan packaging, mug, totebag, botol, dll.) lalu bungkus menjadi 1 `.psd` Smart Object (`skill/template_mockup.md`, tanpa `displacement.psd`).
-   - Setelah `.zip` selesai & dikirim di chat, unggah **HANYA salinan thumbnail hasil (`thumbnail_*.png`) dinamai `MESIN_<TextEffect|Desain|Mockup>_<slug>.png`** ke dalam **`Sudah Di Eksekusi`** (**TIDAK perlu membuat `.txt` lagi**)!
+   - Buat gambar perbandingan **`scratch/comparison_<slug>.png`** (Referensi Nano Banana vs Hasil PSD), unggah `.zip` ke **`Hasil PSD / <Hari>, DD-MM-YYYY/`**, **kirim `.zip` + tampilkan `scratch/comparison_<slug>.png` di chat**, dan unggah **`scratch/comparison_<slug>.png`** ke **`Sudah Di Eksekusi`** dinamai **`MESIN_<TextEffect|Desain|Mockup>_<slug>.png`** (**TIDAK perlu membuat `.txt` lagi**)!
