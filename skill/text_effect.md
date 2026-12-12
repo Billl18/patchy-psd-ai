@@ -65,13 +65,17 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 
 > **Toolkit Opsional Hemat Token (`scripts/text_effect_kit.js`) — SANGAT DISARANKAN UNTUK EFEK 3D/GLOSSY/METALLIC!**
 > Daripada menulis 150–250 baris boilerplate dari nol (rawan rim cuma 1 sisi atau 3D flat akibat batasan panjang skrip), kamu **boleh memakai & mencampur** helper modular di `scripts/text_effect_kit.js` cukup dengan memanggil `include("../scripts/text_effect_kit.js");` di bagian atas `scratch/job.js`:
-> - `TEKit.createSourceSO(soPath, docW, docH, text, { font, size, bold, italic })`
+> - `TEKit.createSourceSO(soPath, docW, docH, text, { font, size, bold, italic, targetWidthRatio: 0.72 })` *(otomatis auto-fit agar teks hero gagah memenuhi 65–76% lebar kanvas! Mendukung multi-baris `\n` bila referensi 2 baris)*
 > - `TEKit.placeMasterSO(doc, soPath, { linkGroup: 1 })` *(otomatis `[DOUBLE-CLICK] EDIT TEXT HERE`, `green`, 1:1)*
-> - `TEKit.addStudioBackdrop(doc, { centerBg, edgeBg, glowColor, glowScale: 0.82, glowOpacity: 55 })`
-> - `TEKit.addDropShadow(doc, masterSO, { dx, dy, blur: 42, opacity: 82 })`
-> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 26, dx, dy, topColor, bottomColor, angle })` *(atau `paint` custom!)*
-> - `TEKit.addRadialRim360(doc, masterSO, { radius: 13, directions: 12, topColor, midColor, bottomColor, innerCrease: true })` *(otomatis 360° keliling penuh + inner crease cutout!)*
-> - `TEKit.addTextFace(doc, masterSO, { topColor, midColor, bottomColor, gloss: true, glossOpacity: 32 })` *(mengembalikan `{ faceGroup, glossGroup }` sehingga kamu bebas menyisipkan tekstur noise/grunge/particles/custom shape tepat di dalamnya!)*
+> - `TEKit.addStudioBackdrop(doc, { centerBg, edgeBg, glowColor, glowScale: 0.85, glowOpacity: 55 })`
+> - `TEKit.addLightRays(doc, { color, sides: 26, inset: 84, blur: 28, opacity: 32 })` *(sinar *sunburst* radial di belakang teks agar langsung menonjol!)*
+> - `TEKit.addDropShadow(doc, masterSO, { dx, dy, blur: 48, opacity: 84 })`
+> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 34, dx, dy, stops, topColor, bottomColor, outerRimRadius, outerRimColor })` *(default kedalaman 4K proporsional ~3.6% tinggi kanvas + opsi **border luar di sekeliling blok 3D**!)*
+> - `TEKit.addRadialRim360(doc, masterSO, { radius: 13, directions: 12, stops, topColor, midColor, bottomColor, innerCrease: true })` *(otomatis 360° keliling penuh + inner crease cutout! Bisa ditumpuk 2x: Outer Dark/Colored Rim + Bright Metallic Bevel Rim!)*
+> - `TEKit.addTextFace(doc, masterSO, { stops, topColor, midColor, bottomColor, angle, gloss: true, glossOpacity: 32 })` *(mendukung **`stops` 5–9 titik** untuk kontras chrome horizon / metallic tajam! Mengembalikan `{ faceGroup, glossGroup }` untuk menyisipkan tekstur noise/grunge)*
+> - `TEKit.addInnerBevelShadow(doc, masterSO, { dx: -6, dy: -8, blur: 12, opacity: 48 })` *(**WAJIB untuk efek 3D/glossy/enamel/logam** — memberi kedalaman cekung/cembung *di dalam* huruf agar muka tidak pernah terlihat flat!)*
+> - `TEKit.addInnerBevelHighlight(doc, masterSO, { dx: 5, dy: 7, blur: 2, color: "#FFFFFF", opacity: 52 })` *(garis kilap bevel tajam di sisi dalam atas-kiri tiap huruf!)*
+> - `TEKit.addSparkle(doc, x, y, { radius, color, opacity })` *(bintang kilap 4-ujung tajam di sudut bevel/huruf)*
 > - `TEKit.addPresentationLabels(doc, { topText: "Text Effect | PSD file", bottomText: "Editable Text Effect .psd" })`
 > - `TEKit.keepMasterOnTop(doc, masterSO)` *(WAJIB panggil di baris terakhir sebelum `saveAs` agar `[DOUBLE-CLICK] EDIT TEXT HERE` tetap #1 paling atas!)*
 >
@@ -152,13 +156,14 @@ Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, d
 1. **Render 2 Preview Wajib** (preview Smart Object ke scratch, preview hasil akhir langsung ke folder projek/lokasi tujuan user) dan inspeksi keduanya dengan `read_file`:
    - Preview isi `Edit_Text_Here.psd`: pastikan resolusi **1:1 sama persis (`docW × docH`)** dan teks putih terpusat rapi di tengah kanvas tanpa *bounding box* berlebih.
    - Preview hasil akhir dokumen utama: pastikan hasil tajam sesuai ukuran kanvas target, `masterSO.getSmartObject().quad` tepat `[0, 0, docW, 0, docW, docH, 0, docH]`, serta tidak ada tekstur atau *sheen* yang bocor ke latar.
-   - **Audit Kemiripan ~90%+ (Wajib Cek 5 Poin & Perbaiki 1x Sebelum Bungkus `.zip`!)**: Bandingkan preview akhir Patchy **berdampingan** dengan gambar acuan (`scratch/text_effect_ref.png` atau foto antrean `Text Effect`) pada 5 titik kritis ini:
-     1. **Rim / Bevel 360°**: Apakah garis pinggir/bevel melingkari seluruh sisi huruf (bukan hanya nongol di 1 pojok)?
-     2. **Shading 3D Extrusion**: Apakah dinding ekstrusi 3D memiliki gradasi terang-gelap yang realistis (bukan blok warna rata/flat)?
-     3. **Saturasi & Kilap Muka Huruf**: Apakah warna muka huruf tetap pekat/kaya dan kilapnya tajam (tidak pucat/washed-out oleh overlay putih)?
-     4. **Lebar & Warna Radial Glow**: Apakah pendar cahaya latar seluas dan sehangat/sedingin referensi (bukan bulatan kecil di tengah)?
-     5. **Tipografi & Drop Shadow**: Apakah ketebalan font, kemiringan, jarak huruf, dan bayangan lembut di bawah 3D sudah menyatu kuat?
-     *Jika salah satu dari 5 poin di atas masih terasa flat atau meleset dari referensi, **WAJIB perbaiki script `.js` & render ulang** sebelum dikemas `.zip`!*
+   - **Audit Kemiripan & Standout Polish (Wajib Cek 6 Poin & Perbaiki 1x Sebelum Bungkus `.zip`!)**: Bandingkan preview akhir Patchy **berdampingan** dengan gambar acuan (`scratch/text_effect_ref.png` atau foto antrean `Text Effect`) pada 6 titik kritis agar karyanya benar-benar **menonjol (standout)** di etalase, bukan datar/tanggung:
+     1. **Dominasi & Proporsi Teks (~68–76% Kanvas + Multi-Baris/Warp Sesuai Referensi)**: Bila referensi 2 baris bertumpuk atau gemuk bulat/melengkung penuh energi, wajib ikuti (jangan disusutkan jadi 1 baris kecil yang menyisakan banyak ruang hampa).
+     2. **Muka Huruf Kaya Dimensi (`5–9 stops` + `Inner Bevel Depth/Highlight`)**: Untuk logam/chrome/kaca/glossy/enamel, **DILARANG** muka huruf datar 2–3 warna polos! Gunakan `stops` berhorizon kontras tajam + `addInnerBevelShadow` & `addInnerBevelHighlight` sehingga setiap huruf punya volume 3D di permukaannya.
+     3. **Rim / Bevel 360° Berlapis**: Pastikan garis pinggir melingkari 360° keliling huruf (dan bila gaya membutuhkan, lapis *dark outer border* + *bright metallic rim* + *extrusion outer rim* agar siluetnya pecah menonjol dari latar).
+     4. **Kedalaman 3D Extrusion Masif & Bergradasi**: Di kanvas 4K, pastikan tebal ekstrusi proporsional (`steps: 30–40`, jarak 3D terasa tegas seperti referensi, bukan garis tipis) dengan gradasi gelap–terang yang kontras.
+     5. **Atmosfer Studio Berani (`Light Rays` / Framing Bokeh / `Specular Sparkles`)**: Jangan pelit dengan pendar latar—pasang `addLightRays`, *radial glow* lebar (`70–90%`), *bokeh* lembut di bingkai tepi bila cocok gaya, dan bintang kilau (`addSparkle`) tepat di sudut bevel paling terang.
+     6. **Tipografi, Drop Shadow Kuat, & Label Kebaca**: Pastikan bayangan jatuh memisahkan teks kuat dari latar dan `Presentation Labels` terbaca jelas.
+     *Jika salah satu dari 6 poin di atas masih terasa flat, sepi, atau kurang "wah" dibanding referensi, **WAJIB perbaiki script `.js` & render ulang** sebelum dikemas `.zip`!*
 2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
    - Jika user menetapkan lokasi/nama/metode pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
    - Jika tidak disebutkan lokasi khusus, simpan ke `output/<Angka3digit>_Template Text Effect_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya; jika user atau chat meminta dikemas `.zip`, bungkus folder menggunakan `python3 scripts/pack_output.py <folder_output>`).
