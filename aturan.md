@@ -13,7 +13,7 @@
   - Blend modes lengkap (`normal`, `multiply`, `screen`, `overlay`, `soft-light`, `subtract`, `lighten`, dll.), Layer Mask, Group, Vector Shape, Smart Filter non-destruktif, dan Native Text Layer (Photopea & Photoshop ready)
 - `skill/` — Kumpulan skill/keahlian kerja khusus:
   - `skill/text_effect.md` — Template Text Effect (Smart Object 1:1, Native Layer Styles `fx` / `setLayerStyle`, Efisiensi Layer)
-  - `skill/template_mockup.md` — Template Mockup (**1 `.psd` murni** tanpa `displacement.psd`, area editable menyeluruh, analisa relief & gelombang universal)
+  - `skill/template_mockup.md` — Template Mockup (**1 `.psd` murni** tanpa `displacement.psd`, area editable menyeluruh berisi **1 layer tunggal** desain 2D Nano Banana bertuliskan `"Mockup Here"` menyesuaikan rasio `W_so : H_so`, analisa relief & gelombang universal)
   - `skill/graphic_design.md` — Desainer Grafis, Layouting, Poster, Feed IG, Banner, Flyer, & Visual Eye-Catching
 - `assets/` — Folder cadangan opsional untuk menyimpan gambar/bahan jika dibutuhkan (**tidak wajib**; AI harus fleksibel mengambil bahan/referensi dari mana pun yang diperintahkan user: URL, folder lain, lampiran chat, atau hasil generate).
 - `output/` — **Lokasi penyimpanan default** apabila user tidak menyebutkan lokasi/jalur tujuan lain saat memberi perintah. Setiap projek dibuatkan folder berurutan dengan format **`Angka3digit_ID Name_Judul Project`**:

@@ -10,7 +10,7 @@ Workspace siap-pakai untuk AI Coding Agent (termasuk **Gemini Web App mode "Tuga
   - **34 Font Open-Source (OFL)** di `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`)
 - **3 Skill Produksi Khusus (`skill/`)**:
   - `skill/text_effect.md` — Text Effect (Smart Object 1:1, Linked Duplicates, Stencil)
-  - `skill/template_mockup.md` — Mockup (**1 `.psd` murni** tanpa `displacement.psd`, area editable menyeluruh & analisa gelombang/oklusi universal)
+  - `skill/template_mockup.md` — Mockup (**1 `.psd` murni** tanpa `displacement.psd`, Smart Object berisi **1 layer tunggal** desain 2D Nano Banana `"Mockup Here"` sesuai rasio area cetak & analisa gelombang/oklusi universal)
   - `skill/graphic_design.md` — Desainer Grafis (Poster, Feed IG, Banner, Flyer, Layout Eye-Catching)
 
 ---

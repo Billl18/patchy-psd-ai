@@ -59,7 +59,7 @@ Hitung ukuran kanvas Smart Object `(W_so, H_so)` langsung dari **bentangan penuh
 - **Permukaan Datar / Perspektif**: Lebar & tinggi terrektifikasi sesuai sisi objek.
 - **Silinder / Kerucut**: Lebar tampak depan $W_{\text{front}}$ mewakili setengah keliling $\approx 1.57 \, W_{\text{front}}$ dan tinggi mengikuti sumbu lokal $H_{\text{axis}}$.
 - **Kain / Permukaan Bergelombang Penuh**: Jumlahkan panjang kurva bentangan horizontal ($W_{\text{arc}}$) dan vertikal ($H_{\text{arc}}$) seluruh area objek (mis. lebar bahu–ketiak–pinggang kaos atau lebar penuh kain banner).
-- Tetapkan rasio `W_so : H_so = W_arc : H_arc`, lalu skalakan ke resolusi tajam **`1800–2400 px`** pada sisi terpanjang (`1:1` hanya jika objek aktual memang bujur sangkar).
+- Tetapkan rasio `W_so : H_so = W_arc : H_arc`, lalu skalakan ke resolusi tajam **`1800–2400 px`** pada sisi terpanjang (`1:1` hanya jika objek aktual memang bujur sangkar). Rasio `W_so : H_so` inilah yang sekaligus menjadi acuan rasio aspek saat me-generate gambar desain isi Smart Object di Nano Banana.
 
 ### 4. Pemilihan Strategi Deformasi Pure-PSD (Otomatis dari Hasil Analisa)
 Pilih strategi paling tepat berdasarkan bukti topologi dari langkah #2:
@@ -99,8 +99,12 @@ Pilih strategi paling tepat berdasarkan bukti topologi dari langkah #2:
      - [ ] **Kanvas & Rasio**: Dokumen akhir mempertahankan **rasio aspek eksak** foto asli pada resolusi target; area Smart Object mencakup **seluruh permukaan objek**, bukan kotak kecil kaku.
      - [ ] **Kesesuaian Zona Datar vs Gelombang**: Di bagian foto yang rata/tenang garis grid tidak penyok; di bagian foto yang melengkung atau berlipat garis grid benar-benar berbelok searah bayangan lipatan! *(Jika garis grid masih tampak lurus kaku ditempel sementara kain di bawahnya melekuk → koreksi titik interior `4×4` / zona `Split Mesh` dan uji ulang!)*
      - [ ] **Sambungan & Zero Gap**: Tidak ada celah putih di tepi siluet maupun garis patah di sambungan antar-zona Linked SO; elemen penghalang (burung/tangan) tampil bersih di depan.
-2. **Pasang Desain Placeholder Final**:
-   - Setelah uji grid lolos 100%, ganti isi Smart Object sementara dengan **desain placeholder modern yang bersih & proporsional** (atau desain full-pattern / layout sesuai objek), render ulang preview akhir ke folder output, dan inspeksi sekali lagi.
+2. **Pasang Desain Placeholder Final dari Nano Banana (WAJIB 1 Layer Tunggal + Teks `"Mockup Here"`)**:
+   - **DILARANG keras menyusun desain placeholder di dalam Smart Object memakai banyak layer bentuk/teks buatan Patchy sendiri!** Hal itu menyulitkan pembeli/user karena harus menghapus banyak layer sebelum memasukkan desain mereka.
+   - **Wajib Generate Desain via Nano Banana**: Setelah rasio `(W_so, H_so)` ditetapkan dan uji grid lolos 100%, *generate* **1 gambar desain grafis 2D datar** (*flat print-ready artwork / graphic / label / pattern*, **BUKAN** foto 3D produknya!) menggunakan Nano Banana (`scratch/mockup_artwork.png`):
+     - **Rasio Menyesuaikan**: Pilih rasio aspek generasi yang paling mendekati **`W_so : H_so`** (mis. `3:4`, `4:5`, `1:1`, `4:3`, `16:9`, dsb.), lalu *cover-crop*/skalakan dengan Python/Pillow ke ukuran tepat **`W_so × H_so`** tanpa merusak proporsi maupun menyisakan ruang kosong.
+     - **Teks Wajib `"Mockup Here"`**: Prompt Nano Banana **WAJIB memerintahkan teks utama yang jelas terbaca bertuliskan `"Mockup Here"`** sebagai judul/tipografi utamanya — **DILARANG** mengarang nama merek/brand fiktif! Biarkan gaya visual, ilustrasi, atau tipografi pendampingnya menyesuaikan jenis produk (kaos, kemasan, poster, mug, banner, dll.) sehingga langsung tampak jelas bahwa itu adalah template mockup.
+   - **Isi Smart Object Maksimal 1 Layer Tunggal**: Buat `scratch/so_design.psd` berukuran tepat `W_so × H_so`, masukkan gambar `scratch/mockup_artwork.png` lewat `soDoc.importFilesAsLayers(...)`, hapus layer bawaan lain hingga **tersisa tepat 1 layer tunggal** (beri nama e.g. **`Mockup Here (Replace This Layer)`**), simpan, lalu sematkan ke dokumen utama dengan `doc.addSmartObject(...)` (dan `duplicate()` jika Multi-Zone Linked SO agar tetap satu sumber edit). Render ulang preview akhir ke folder output dan inspeksi sekali lagi.
 
 ---
 
