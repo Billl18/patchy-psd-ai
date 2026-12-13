@@ -485,6 +485,9 @@ StyleContour parse_shape_contour(const DescriptorObject& shape) {
     point.corner = !descriptor_bool(*item.object_value, "Cnty", true);
     contour.points.push_back(point);
   }
+  if (contour.name == "Linear" && style_contour_is_linear(contour)) {
+    contour.points.clear();
+  }
   return contour;
 }
 
@@ -1367,9 +1370,9 @@ void write_blend_mode_descriptor_item(BigEndianWriter& writer, std::string_view 
 
 void write_rgb_color_descriptor(BigEndianWriter& writer, RgbColor color) {
   write_descriptor_object_header(writer, "", "RGBC", 3);
-  write_descriptor_unit_float_item(writer, "Rd  ", {'#', 'P', 'r', 'c'}, descriptor_rgb_component(color.red));
-  write_descriptor_unit_float_item(writer, "Grn ", {'#', 'P', 'r', 'c'}, descriptor_rgb_component(color.green));
-  write_descriptor_unit_float_item(writer, "Bl  ", {'#', 'P', 'r', 'c'}, descriptor_rgb_component(color.blue));
+  write_descriptor_double_item(writer, "Rd  ", descriptor_rgb_component(color.red));
+  write_descriptor_double_item(writer, "Grn ", descriptor_rgb_component(color.green));
+  write_descriptor_double_item(writer, "Bl  ", descriptor_rgb_component(color.blue));
 }
 
 void write_rgb_color_descriptor_item(BigEndianWriter& writer, std::string_view key, RgbColor color) {
@@ -1611,9 +1614,8 @@ void write_shape_contour_descriptor_item(BigEndianWriter& writer, std::string_vi
                                          const StyleContour& contour, std::string_view linear_name = "Linear");
 
 void write_drop_shadow_descriptor(BigEndianWriter& writer, const LayerDropShadow& shadow) {
-  // TrnS only for a shaped contour: a Linear shadow keeps the pinned 12-item form.
-  const bool contoured = !style_contour_is_linear(shadow.contour);
-  write_descriptor_object_header(writer, "", "DrSh", contoured ? 13U : 12U);
+  // Always include TrnS (Photoshop writes it even for Linear; Photopea reads TrnS.v unconditionally).
+  write_descriptor_object_header(writer, "", "DrSh", 13U);
   write_descriptor_bool_item(writer, "enab", shadow.enabled);
   write_blend_mode_descriptor_item(writer, "Md  ", shadow.blend_mode);
   write_rgb_color_descriptor_item(writer, "Clr ", shadow.color);
@@ -1625,15 +1627,12 @@ void write_drop_shadow_descriptor(BigEndianWriter& writer, const LayerDropShadow
   write_descriptor_unit_float_item(writer, "blur", {'#', 'P', 'x', 'l'}, shadow.size);
   write_descriptor_unit_float_item(writer, "Nose", {'#', 'P', 'r', 'c'}, shadow.noise);
   write_descriptor_bool_item(writer, "AntA", shadow.anti_aliased);
-  if (contoured) {
-    write_shape_contour_descriptor_item(writer, "TrnS", shadow.contour);
-  }
+  write_shape_contour_descriptor_item(writer, "TrnS", shadow.contour);
   write_descriptor_bool_item(writer, "layerConceals", shadow.layer_conceals);
 }
 
 void write_inner_shadow_descriptor(BigEndianWriter& writer, const LayerInnerShadow& shadow) {
-  const bool contoured = !style_contour_is_linear(shadow.contour);
-  write_descriptor_object_header(writer, "", "IrSh", contoured ? 12U : 11U);
+  write_descriptor_object_header(writer, "", "IrSh", 12U);
   write_descriptor_bool_item(writer, "enab", shadow.enabled);
   write_blend_mode_descriptor_item(writer, "Md  ", shadow.blend_mode);
   write_rgb_color_descriptor_item(writer, "Clr ", shadow.color);
@@ -1645,12 +1644,11 @@ void write_inner_shadow_descriptor(BigEndianWriter& writer, const LayerInnerShad
   write_descriptor_unit_float_item(writer, "blur", {'#', 'P', 'x', 'l'}, shadow.size);
   write_descriptor_unit_float_item(writer, "Nose", {'#', 'P', 'r', 'c'}, shadow.noise);
   write_descriptor_bool_item(writer, "AntA", shadow.anti_aliased);
-  if (contoured) write_shape_contour_descriptor_item(writer, "TrnS", shadow.contour);
+  write_shape_contour_descriptor_item(writer, "TrnS", shadow.contour);
 }
 
 void write_outer_glow_descriptor(BigEndianWriter& writer, const LayerOuterGlow& glow) {
-  const bool contoured = !style_contour_is_linear(glow.contour);
-  write_descriptor_object_header(writer, "", "OrGl", 11U + (contoured ? 1U : 0U) + (glow.gradient ? 1U : 0U));
+  write_descriptor_object_header(writer, "", "OrGl", 12U + (glow.gradient ? 1U : 0U));
   write_descriptor_bool_item(writer, "enab", glow.enabled);
   write_blend_mode_descriptor_item(writer, "Md  ", glow.blend_mode);
   if (glow.gradient) {
@@ -1669,13 +1667,12 @@ void write_outer_glow_descriptor(BigEndianWriter& writer, const LayerOuterGlow& 
   write_descriptor_unit_float_item(writer, "Nose", {'#', 'P', 'r', 'c'}, glow.noise);
   write_descriptor_unit_float_item(writer, "ShdN", {'#', 'P', 'r', 'c'}, glow.jitter);
   write_descriptor_bool_item(writer, "AntA", glow.anti_aliased);
-  if (contoured) write_shape_contour_descriptor_item(writer, "TrnS", glow.contour);
+  write_shape_contour_descriptor_item(writer, "TrnS", glow.contour);
   write_descriptor_unit_float_item(writer, "Inpr", {'#', 'P', 'r', 'c'}, glow.range);
 }
 
 void write_inner_glow_descriptor(BigEndianWriter& writer, const LayerInnerGlow& glow) {
-  const bool contoured = !style_contour_is_linear(glow.contour);
-  write_descriptor_object_header(writer, "", "IrGl", 12U + (contoured ? 1U : 0U) + (glow.gradient ? 1U : 0U));
+  write_descriptor_object_header(writer, "", "IrGl", 13U + (glow.gradient ? 1U : 0U));
   write_descriptor_bool_item(writer, "enab", glow.enabled);
   write_blend_mode_descriptor_item(writer, "Md  ", glow.blend_mode);
   if (glow.gradient) {
@@ -1696,7 +1693,7 @@ void write_inner_glow_descriptor(BigEndianWriter& writer, const LayerInnerGlow& 
   write_descriptor_enum_item(writer, "glwS", "IGSr", inner_glow_source_descriptor_value(glow.source));
   write_descriptor_unit_float_item(writer, "ShdN", {'#', 'P', 'r', 'c'}, glow.jitter);
   write_descriptor_bool_item(writer, "AntA", glow.anti_aliased);
-  if (contoured) write_shape_contour_descriptor_item(writer, "TrnS", glow.contour);
+  write_shape_contour_descriptor_item(writer, "TrnS", glow.contour);
   write_descriptor_unit_float_item(writer, "Inpr", {'#', 'P', 'r', 'c'}, glow.range);
 }
 

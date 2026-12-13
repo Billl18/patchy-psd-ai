@@ -669,7 +669,7 @@ void asl_writer_bytes_are_stable() {
   // refactor pass (the failure output prints the hash).
   const auto bytes = patchy::psd::write_asl(asl_test_styles(), asl_test_patterns());
   const auto hash = fnv1a_hash_bytes(bytes);
-  constexpr std::uint64_t kExpected = 0x11404e42246b7a3fULL;
+  constexpr std::uint64_t kExpected = 0xe9358e3bfe7b3e8cULL;
   if (hash != kExpected) {
     std::cout << "asl writer hash: 0x" << std::hex << hash << std::dec << " size " << bytes.size()
               << "\n";
