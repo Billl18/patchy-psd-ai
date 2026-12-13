@@ -46,6 +46,7 @@ class ScriptLayerObject : public QObject {
   Q_PROPERTY(QString id READ id)
   Q_PROPERTY(QString name READ name WRITE set_name)
   Q_PROPERTY(double opacity READ opacity WRITE set_opacity)
+  Q_PROPERTY(double fillOpacity READ fill_opacity WRITE set_fill_opacity)
   Q_PROPERTY(bool visible READ visible WRITE set_visible)
   Q_PROPERTY(QString blendMode READ blend_mode WRITE set_blend_mode)
   Q_PROPERTY(bool locked READ locked WRITE set_locked)
@@ -94,6 +95,11 @@ public:
   void set_name(const QString& name);
   [[nodiscard]] double opacity() const;  // 0..100
   void set_opacity(double opacity);
+  [[nodiscard]] double fill_opacity() const;  // 0..100
+  void set_fill_opacity(double opacity);
+  Q_INVOKABLE QJSValue getLayerStyle() const;
+  Q_INVOKABLE void setLayerStyle(const QJSValue& style);
+  Q_INVOKABLE void clearLayerStyle();
   [[nodiscard]] bool visible() const;
   void set_visible(bool visible);
   [[nodiscard]] QString blend_mode() const;

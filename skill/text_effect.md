@@ -63,23 +63,24 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 
 ## Fase 2 — Arsitektur Smart Object 1:1, Toolkit Modular, & Layer Stack
 
-> **Toolkit Opsional Hemat Token (`scripts/text_effect_kit.js`) — SANGAT DISARANKAN UNTUK EFEK 3D/GLOSSY/METALLIC!**
-> Daripada menulis 150–250 baris boilerplate dari nol (rawan rim cuma 1 sisi atau 3D flat akibat batasan panjang skrip), kamu **boleh memakai & mencampur** helper modular di `scripts/text_effect_kit.js` cukup dengan memanggil `include("../scripts/text_effect_kit.js");` di bagian atas `scratch/job.js`:
-> - `TEKit.createSourceSO(soPath, docW, docH, text, { font, size, bold, italic, targetWidthRatio: 0.72 })` *(otomatis auto-fit agar teks hero gagah memenuhi 65–76% lebar kanvas! Mendukung multi-baris `\n` bila referensi 2 baris)*
-> - `TEKit.placeMasterSO(doc, soPath, { linkGroup: 1 })` *(otomatis `[DOUBLE-CLICK] EDIT TEXT HERE`, `green`, 1:1)*
+> **Toolkit Ringan Native `fx` (`scripts/text_effect_kit.js`) — STANDAR WAJIB EFEK 3D/GLOSSY/METALLIC!**
+> Engine Patchy **SUDAH mendukung Photoshop Layer Styles asli (`lfx2`) via `layer.setLayerStyle(...)` dan `layer.fillOpacity = 0..100`**! Oleh karena itu, **DILARANG keras** membuat ratusan duplikat `[AUTO] Black Outside` / `Subtract` / radial-ring 16 arah yang membengkakkan file ke 200+ MB dan bergerigi!
+> Panggil `include("../scripts/text_effect_kit.js");` di awal `scratch/job.js`:
+> - `TEKit.createSourceSO(soPath, docW, docH, text, { font, size, bold, italic, targetWidthRatio: 0.72 })` *(otomatis auto-fit agar teks hero gagah memenuhi 65–76% lebar kanvas!)*
+> - `TEKit.placeMasterSO(doc, soPath, { linkGroup: 1 })` *(otomatis `[DOUBLE-CLICK] EDIT TEXT HERE`, `green`, `opacity: 0` normal di root #1, 1:1 kanvas)*
+> - `TEKit.addStyledPass(doc, masterSO, { name, dx, dy, fillOpacity, layerStyle })` *(helper serbaguna untuk membuat setiap lapis `fx` — mis. Shadow, Outer Bevel Tray, Recessed Tray, Surface, Highlight Fx — dengan **1 Smart Object** ber-`BevelEmboss` / `Stroke` / `GradientOverlay` / `InnerGlow` / `DropShadow` asli!)*
 > - `TEKit.addStudioBackdrop(doc, { centerBg, edgeBg, glowColor, glowScale: 0.85, glowOpacity: 55 })`
-> - `TEKit.addLightRays(doc, { color, sides: 26, inset: 84, blur: 28, opacity: 32 })` *(sinar *sunburst* radial di belakang teks agar langsung menonjol!)*
-> - `TEKit.addDropShadow(doc, masterSO, { dx, dy, blur: 48, opacity: 84 })`
-> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 34, dx, dy, stops, topColor, bottomColor, outerRimRadius, outerRimColor })` *(default kedalaman 4K proporsional ~3.6% tinggi kanvas + opsi **border luar di sekeliling blok 3D**!)*
-> - `TEKit.addRadialRim360(doc, masterSO, { radius: 13, directions: 12, stops, topColor, midColor, bottomColor, innerCrease: true })` *(otomatis 360° keliling penuh + inner crease cutout! Bisa ditumpuk 2x: Outer Dark/Colored Rim + Bright Metallic Bevel Rim!)*
-> - `TEKit.addTextFace(doc, masterSO, { stops, topColor, midColor, bottomColor, angle, gloss: true, glossOpacity: 32 })` *(mendukung **`stops` 5–9 titik** untuk kontras chrome horizon / metallic tajam! Mengembalikan `{ faceGroup, glossGroup }` untuk menyisipkan tekstur noise/grunge)*
-> - `TEKit.addInnerBevelShadow(doc, masterSO, { dx: -6, dy: -8, blur: 12, opacity: 48 })` *(**WAJIB untuk efek 3D/glossy/enamel/logam** — memberi kedalaman cekung/cembung *di dalam* huruf agar muka tidak pernah terlihat flat!)*
-> - `TEKit.addInnerBevelHighlight(doc, masterSO, { dx: 5, dy: 7, blur: 2, color: "#FFFFFF", opacity: 52 })` *(garis kilap bevel tajam di sisi dalam atas-kiri tiap huruf!)*
-> - `TEKit.addSparkle(doc, x, y, { radius, color, opacity })` *(bintang kilap 4-ujung tajam di sudut bevel/huruf)*
-> - `TEKit.addPresentationLabels(doc, { topText: "Text Effect | PSD file", bottomText: "Editable Text Effect .psd" })`
-> - `TEKit.keepMasterOnTop(doc, masterSO)` *(WAJIB panggil di baris terakhir sebelum `saveAs` agar `[DOUBLE-CLICK] EDIT TEXT HERE` tetap #1 paling atas!)*
+> - `TEKit.addLightRays(doc, { color, sides: 26, inset: 84, blur: 28, opacity: 32 })`
+> - `TEKit.addDropShadow(doc, masterSO, { shadows: [...] })` *(1 Smart Object dengan multi `DropShadow` native!)*
+> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 32, dx, dy, frontColor, backColor, strokeSize, strokeColor, bevel, gradientOverlay })` *(maksimal **`<= 48` step** — otomatis bergradasi depan→belakang + `Outside Stroke` mulus tanpa duplikat cutout/radial!)*
+> - `TEKit.addRadialRim360(doc, masterSO, { radius, color, stops, bevel, fillColor, innerShadow })` *(**1 Smart Object** memakai `Outside Stroke` + `BevelEmboss` bulat mulus 360°, bukan 16× clone bergerigi!)*
+> - `TEKit.addTextFace(doc, masterSO, { stops, angle, bevel, innerGlow, innerShadow })` *(1 Smart Object bergradasi + bevel + inner glow)*
+> - `TEKit.addInnerBevelShadow(doc, masterSO, ...)` & `TEKit.addInnerBevelHighlight(doc, masterSO, ...)`
+> - `TEKit.addSparkle(doc, x, y, ...)` & `TEKit.addPresentationLabels(doc, ...)`
+> - `TEKit.keepMasterOnTop(doc, masterSO)` *(WAJIB panggil di baris terakhir sebelum `saveAs`!)*
 >
-> **Fleksibilitas 100% Terjaga**: Jika suatu desain butuh efek unik di luar blok di atas (mis. efek kaca bening, es retak, neon outer tube, api organik, warp melengkung), **kamu tetap bebas penuh menambah layer Patchy custom di atas/dalam grup hasil `TEKit` ATAU menulis skrip kustom penuh dari nol!**
+> **Anggaran Ketat Efisiensi File (Tanpa Turun Resolusi 4K):**
+> - Total layer `Smart Object` dalam 1 dokumen Text Effect **WAJIB dijaga ringan (`~20–65` instance, DILARANG keras > 80 instance!)** — karena `setLayerStyle` (`Stroke` / `Bevel` / `DropShadow` / `GradientOverlay`) menggantikan puluhan layer stencil & blur! Target ukuran `.psd` matang di 4K penuh: **`~10–40 MB`**.
 
 ### 1. File Sumber Smart Object (`Edit_Text_Here.psd`)
 - **Ukuran Kanvas 1:1 (KRITIS!)**: Buat ukuran `Edit_Text_Here.psd` **sama persis dengan dokumen utama (`docW × docH`)** dengan latar **transparan** (`fill: "transparent"`, hapus layer opaque default). Jangan pernah memakai resolusi Smart Object yang lebih kecil dari dokumen utama!
@@ -94,12 +95,11 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 - Tempatkan master Smart Object di `(x: 0, y: 0, width: docW, height: docH)`.
 - **DILARANG** memanggil `transform({ quad })` pada Smart Object transparan hanya untuk mengepaskan teks di tengah — di Patchy, `transform({ quad })` memetakan *tight pixel bounds* teks sehingga kanvas Smart Object meluas keluar dokumen dan membuat input desain baru sulit dipaskan. Gunakan kemiringan huruf / transform pada isi di dalam `Edit_Text_Here.psd` sambil menjaga `quad` Smart Object tetap `[0, 0, docW, 0, docW, docH, 0, docH]`.
 - **Taruh di Paling Atas Panel Layers (Anti-Tenggelam!)**:
-  - Layer master **`[DOUBLE-CLICK] EDIT TEXT HERE`** (`colorLabel: "green"`, `blendMode: "multiply"`, `opacity: 100`) **WAJIB berada di urutan PALING ATAS (#1) di root layer stack** — **TIDAK PERNAH** disembunyikan di dalam group bawah atau di bawah overlay/label, agar user langsung melihatnya tanpa mencari atau membongkar folder!
+  - Layer master **`[DOUBLE-CLICK] EDIT TEXT HERE`** (`colorLabel: "green"`, `blendMode: "normal"`, `opacity: 0`) **WAJIB berada di urutan PALING ATAS (#1) di root layer stack** — **TIDAK PERNAH** disembunyikan di dalam group bawah atau di bawah overlay/label, agar user langsung melihatnya tanpa mencari atau membongkar folder (sekaligus `opacity: 0` menjamin jika user mengganti isi Smart Object dengan logo/warna gelap, warna controller tidak menimpa bevel di bawahnya)!
   - Jika ada grup `Presentation Labels` atau overlay atmosfer, taruh di bawah layer master ini (atau pastikan `[DOUBLE-CLICK] EDIT TEXT HERE` tetap menjadi baris #1 teratas di panel Layers).
 - **Wajib `linkGroup` Agar Bisa Digeser Langsung di Workspace Utama**:
-  - Agar user **bisa langsung mengklik & menggeser posisi seluruh Text Effect** (teks + muka huruf + rim + ekstrusi 3D + drop shadow + glow) secara bersamaan langsung dari workspace utama tanpa harus masuk bolak-balik ke dalam `Edit_Text_Here.psd`:
-  - Berikan properti `linkGroup = 1` (atau ID link group unik per judul efek) ke **seluruh layer `Linked SO` milik efek tersebut** (`masterSO`, `Face Stencil Linked SO`, `Cutout`, `Rim`, seluruh slice `3D Extrusion`, `Drop Shadow`) serta layer `Glow`/sorotan lokal di belakang teks.
-  - **Penting**: Layer `Black Outside` (`#000000` pada grup `Stencil`), `Background`, dan lapisan tekstur/fill penuh seukuran kanvas **JANGAN** dimasukkan ke `linkGroup` (biarkan penuh menutupi seluruh kanvas `0..docW × 0..docH`), sehingga sejauh apa pun user menggeser teks efek di workspace utama, tidak ada tepi yang bolong atau bocor ke latar!
+  - Agar user **bisa langsung mengklik & menggeser posisi seluruh Text Effect** (teks + muka huruf + rim + ekstrusi 3D + drop shadow) secara bersamaan langsung dari workspace utama tanpa harus masuk bolak-balik ke dalam `Edit_Text_Here.psd`:
+  - Berikan properti `linkGroup = 1` (atau ID link group unik per judul efek) ke **seluruh layer `Linked SO` milik efek tersebut** (`masterSO`, `Hero Text Face`, `Metallic Rim & Tray`, seluruh slice `3D Extrusion`, `3D Drop Shadow`) serta layer `Glow` lokal bila ada. Full-canvas `Background` / `Light Rays` **JANGAN** dimasukkan ke `linkGroup`.
 - **Linked Duplicates**: Semua layer efek turunan wajib dibuat dengan `masterSO.duplicate()` (berbagi `source uuid` yang sama), digeser offset-nya memakai `c.moveTo(c.x + dx, c.y + dy)`, lalu ikut diset `c.linkGroup = 1`.
 
 ### 3. Label Keterangan Wajib (`Presentation Labels`)
@@ -108,46 +108,30 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 
 ---
 
-## Fase 3 — Teknik Stencil & Kompositing Non-Destruktif
+## Fase 3 — Native Photoshop `fx` Layer Styles (`setLayerStyle`), Tanpa Stencil Bloat!
 
-Karena Patchy scripting mengeksekusi kompositing via blend mode, Smart Filter, dan Group (bukan *Layer Styles* `lfx2` langsung), gunakan pola berikut agar rapi, bebas bocor ke latar, dan tetap 100% kompatibel di Photoshop & Photopea:
+Patchy scripting & PSD exporter mendukung penuh **Photoshop Layer Styles (`lfx2`)** secara langsung via `layer.setLayerStyle({...})` dan `layer.fillOpacity` (`0..100`):
 
-1. **Drop Shadow & Shaded 3D Extrusion (JANGAN Flat 1 Warna!)**:
-   - **Drop Shadow**: Duplikat `masterSO`, geser `(dx, dy)` ke bawah/belakang ekstrusi, `blendMode: "subtract"`, tambah `addSmartFilter("patchy.filters.gaussian_blur", { radius })` (di 4K gunakan radius `35–60 px`, opacity `70–85%` agar menyatu lembut di bawah teks, bukan bayangan tipis keras).
-   - **3D Extrusion Bergradasi / Shaded (Bukan Blok Rata!)**:
-     - Buat Group `3D Extrusion` (`blendMode: "lighten"`, `colorLabel: "orange"`) berisi `[AUTO] Stencil Mask` (tumpukan duplikat `masterSO` bertahap `step 1..N` dari ujung terjauh ke muka) + **lapisan warna bergradasi gelap-terang** di baris paling atas grup: gunakan `gradient` (mis. dari warna terang di sisi kena cahaya atas-kiri ke warna gelap/wine/shadow di sisi bawah-kanan, sudut `110°–145°`) atau tambah layer shading `multiply` di atas `[COLOR]` agar dinding 3D punya kedalaman nyata!
-2. **Rim / Bevel 360° Keliling Penuh (Anti-Cuma-1-Sisi!)**:
-   - **KESALAHAN UMUM**: Hanya menggeser 1 buah `Linked SO` ke `(+dx, +dy)` sehingga garis rim/outline emas atau putih **hanya muncul di 1 pojok** dan hilang di sisi lain huruf!
-   - **Teknik Rim Keliling 360° di Patchy**: Di dalam `[AUTO] Stencil Mask` milik grup `Rim Outline` (`blendMode: "lighten"`, taruh di bawah `Hero Text Face` atau di atas `3D Extrusion`), tempatkan **8–12 duplikat `masterSO`** yang digeser melingkar penuh (`radius R` sekitar `10–18 px` di 4K pada sudut `0°, 45°, 90°, ..., 315°` dengan `blendMode: "lighten"` di atas `Black Outside`). Untuk efek bevel logam (gold/chrome) yang lebih hidup, buat 2 lapis rim: **Outer Rim** berwarna metalik gelap/hangat dengan radius lebih lebar (`R + 4 px`) + **Highlight Rim** lebih terang digeser tipis ke arah datang cahaya (`-3, -3 px`).
-3. **Muka Huruf Kaya Saturasi & Kilap Tajam (Anti-Pucat / Washed-Out!)**:
-   - Jaga gradien dasar `[COLOR] Text Face` tetap **jenuh & kontras** (hindari menutup seluruh bagian atas dengan putih pekat `normal` yang membuat warna berubah pucat seperti salmon/krem).
-   - Untuk kilap *glossy/specular* tajam di setengah atas huruf, gunakan layer *highlight* di dalam Face dengan `blendMode: "screen"` atau `"soft-light"` pada **`opacity: 18%–35%`** saja (atau potong dengan lengkungan tajam di dalam `Hero Text Face`) sehingga warna dasar oranye/emas/merahnya tetap keluar pekat seperti gambar referensi!
-4. **Latar & Pendar Cahaya Studio Lebar**:
-   - Sesuaikan lebar **Radial Glow** di latar dengan referensi (umumnya **`60%–85%` lebar kanvas**, berpusat di belakang teks dengan gradasi hangat/kontras yang memudar mulus ke warna tepi gelap — bukan lingkaran ungu kecil di tengah).
-5. **Rim / Bevel / Face Bertekstur Bebas Bocor (`Black-Knockout Stencil` dengan Layer Warna di Atas!)**:
-   - Untuk mencegah warna latar/ekstrusi menembus muka huruf, taruh satu `Face Silhouette Cutout (Linked SO)` (`blendMode: "subtract"`, `opacity: 100`, namai `[AUTO] Face Cutout (Do Not Edit)`) tepat di bawah grup muka huruf untuk mengosongkan area siluet menjadi `#000000`.
-   - Bungkus grup muka huruf **`Hero Text Face`** (atau **`3D Extrusion`**, **`Rim Outline`**) dengan `blendMode: "lighten"` (atau `"screen"` untuk efek cahaya/neon), dan **UTAMAKAN SUSUNAN COLOR-FIRST** agar user tidak perlu menggulir melewati belasan layer Stencil:
-     - **Pola Standar Solid / Gradient Bersih (WAJIB untuk muka solid, ekstrusi 3D, dan rim)**:
-       1. *(Bawah)* Sub-grup **`[AUTO] Stencil Mask (Do Not Edit)`** dengan `blendMode: "normal"` berisi `Black Outside` (`#000000`) + `Linked SO` (`#FFFFFF`).
-       2. **PALING ATAS DI DALAM GRUP (Baris #1!)**: Layer warna **`[COLOR] Text Face Color (Double-Click Box)`** / **`[COLOR] 3D Extrusion Color (Double-Click Box)`** dengan `blendMode: "multiply"` dan **`colorLabel = "orange"`**!
-          *(Matematika `lighten(BlackOutside * Color) = Black = transparan`, `lighten(WhiteText * Color) = Color` — jadi hasilnya 100% bebas bocor sekaligus membuat layer `[COLOR]` langsung terpampang di baris paling atas grup!)*
-     - **Pola Efek Metalik/Bertekstur Kompleks** *(hanya jika butuh `Texture (overlay)` / `Gloss (screen)` berlapis di dalam Face)*:
-       1. *(Bawah)* Warna `[COLOR]` (`colorLabel: "orange"`)
-       2. Tekstur / Glossy Sheen (`overlay` / `soft-light` / `screen`)
-       3. *(Atas)* Sub-grup `[AUTO] Stencil Mask (Do Not Edit)` (`blendMode: "multiply"`)
-3. **Urutan Stack Eksplisit & Anti-Nested Maze (Maksimal 1 Level Grup)**:
-   - **DILARANG** membungkus `Hero Text Face` dan `3D Extrusion` ke dalam folder induk bertingkat terlalu dalam (mis. `Poster -> Hero Title Text Effect -> Hero Text Face -> ...`). Di dalam dokumen utama (`Text Effect` maupun `Design`), jaga susunan Text Effect tetap **dangkal & rapi**:
-     1. `[DOUBLE-CLICK] EDIT TEXT HERE` (`colorLabel: "green"` — wajib #1 paling atas di root!)
-     2. `Hero Text Face` (`lighten`, `colorLabel: "orange"` — berisi `[COLOR] Text Face Color` paling atas + `[AUTO] Stencil Mask`)
-     3. `[AUTO] Face Cutout (Do Not Edit)` (`subtract`)
-     4. `3D Extrusion` (`lighten`, `colorLabel: "orange"` — berisi `[COLOR] 3D Extrusion Color` paling atas + `[AUTO] Stencil Mask`)
-     5. `[AUTO] 3D Cutouts & Shadow (Do Not Edit)` (`pass-through`, berisi slice `Extrusion Cutout 1..N` dan `Drop Shadow` agar tidak memenuhi root!)
-   - Selalu susun urutan layer di dalam group maupun root dengan `doc.moveLayers([layer], { parentId })` **satu per satu dari bawah ke atas** (jangan mengandalkan posisi `activeLayer` atau satu pemanggilan array sekaligus).
-4. **Aturan Wajib Anti-Bingung Ganti Warna (1-Klik Langsung Berubah!)**:
-   - **Wajib `SolidColor` untuk Warna Solid**: Jika muka huruf, 3D extrusion, rim, badge, atau latar berwarna solid / seragam (misal putih, biru solid, merah solid, emas rata), **WAJIB pakai `addFillLayer(..., { type: "solid", color: ... })`** — JANGAN pakai `gradient` 2 stop berwarna sama/putih-putih, karena `SolidColor` langsung membuka 1 jendela *Color Picker* sekali klik! Pakai `gradient` hanya jika desain memang benar-benar butuh gradasi multi-warna.
-   - **DILARANG KERAS MEMBUAT `[OPTIONAL COLOR] ... (blendMode: "color", visible: false)`!** Layer opsional mati dengan blend mode `Color` **tidak mempan di atas warna putih/hitam** dan sering menipu user sehingga dikira ganti warna rusak. Semua warna utama wajib dikontrol langsung lewat layer **`[COLOR] ... (Double-Click Box)`** yang **`visible: true`**!
-   - **WAJIB Pasang `colorLabel` Eksplisit**: Set `.colorLabel = "green"` pada `[DOUBLE-CLICK] EDIT TEXT HERE`, dan `.colorLabel = "orange"` pada **setiap** layer `[COLOR] ...` serta grup induk warnanya (`Hero Text Face`, `3D Extrusion`).
+1. **Multi Drop Shadow & Soft Shadow (`dropShadows`)**:
+   - Pakai **1 Smart Object** dengan `dropShadows: [{ color, opacity, angle, distance, spread, size, layerConceals }]` (boleh 2–3 entri bertingkat dari contact shadow tajam ke soft ambient shadow). **DILARANG** membuat 5–10 copy Gaussian Blur `subtract` karena tiap blur menghabiskan ~850 KB!
+2. **Shaded 3D Extrusion + Outer Rounded Shell (`32–42` steps maks!)**:
+   - Tumpuk **`28–42` duplikat Smart Object** tergeser bertahap ke `(dx, dy)` menggunakan `TEKit.addShadedExtrusion(...)` — **TIDAK PERLU** `[AUTO] Stencil Mask` maupun `[AUTO] Cutout (subtract)` sama sekali!
+   - Gunakan `strokeSize` (`Outside Stroke`) + gradasi depan→belakang (`frontColor`→`backColor`) atau Group `BevelEmboss` + `GradientOverlay` untuk efek krom/metalik 3D yang mulus membulat (zero gerigi!).
+3. **Rim / Bevel / Border 360° Mulus (`strokes` + `bevels`)**:
+   - **KESALAHAN LAMA (SUDAH DILARANG):** menggandakan Smart Object 8–20 arah radial untuk memalsukan outline/bevel — hasilnya bergerigi dan memboroskan puluhan MB.
+   - **WAJIB PAKAI NATIVE STROKE & BEVEL:** Cukup **1 Smart Object** per lapis rim (`fillOpacity = 0` untuk ring/stroke saja, atau `100` dengan `colorOverlays`/`gradientOverlays` untuk tray dasar) + `strokes: [{ size, position: "outside", color/gradient }]` + `bevels: [{ style: "inner-bevel", technique: "smooth", depth, size, soften, angle, glossContour: "Ring"|"Linear", highlightOpacity, shadowOpacity }]`.
+4. **Muka Huruf Kaya Dimensi (`gradientOverlays` + `bevels` + `innerGlows` + `innerShadows`)**:
+   - Pasang langsung di **1 layer `Hero Text Face`** melalui `setLayerStyle(...)` agar warna pekat, tepi mencembung/melengkung realistis, dan mudah diedit via dialog `fx` Layer Style maupun Photoshop!
+5. **Struktur Stack Bersih & Efisien (`< 65` Smart Objects Total)**:
+   - `[DOUBLE-CLICK] EDIT TEXT HERE` (`colorLabel: "green"`, `opacity: 0`, `blendMode: "normal"` — selalu paling atas #1 di root!)
+   - `Presentation Labels` (di luar Smart Object efek agar teks keterangan tidak ikut terekstrusi)
+   - `Hero Text Face` & layer accent (`colorLabel: "orange"`, `fx` aktif)
+   - `Base Surface / Metallic Bevel Rim` (`fx`: `Stroke Outside` + `BevelEmboss`)
+   - `3D Extrusion` (grup `28–42` step bergradasi + `Stroke`)
+   - `3D Drop Shadow` (1 layer multi-`DropShadow`)
+   - `Background & Studio Glow` (`[COLOR] Background Fill (Double-Click Box)` solid/gradient + `Sunburst` / aksen ringan)
    - Semua nama layer & group wajib **Bahasa Inggris**.
+   - **Larangan Mutlak:** DILARANG membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`, DILARANG `[AUTO] Black Outside` / `Subtract` stencil berlipat ganda, dan DILARANG looping `steps * radialDirections`!
 
 ---
 

@@ -1093,6 +1093,7 @@ QString ScriptEngineHost::set_session_cmyk_proof(std::int64_t session_id, bool e
 
 std::int64_t ScriptEngineHost::open_document_file(const QString& path) {
   pump_progress_indicator();
+  const ModalWatchdogPause pause(*this);
   std::set<std::int64_t> before;
   for (const auto id : session_ids()) {
     before.insert(id);
@@ -1154,6 +1155,7 @@ bool ScriptEngineHost::save_session_to_path(std::int64_t session_id, const QStri
   if (session == nullptr) {
     return false;
   }
+  const ModalWatchdogPause pause(*this);
   window_.activate_document_session(*session);
   return window_.save_document_to_path(
       path, std::move(options),

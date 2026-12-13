@@ -231,6 +231,7 @@ QImage ScriptEngineHost::render_preview(std::int64_t id, const QJsonObject& opti
     throw std::runtime_error(plain_utf8(tr("nearestNeighbor must be a boolean.")));
   }
   const bool nearest = options["nearestNeighbor"].toBool(false);
+  const ModalWatchdogPause pause(*this);
   const auto pixels = flatten_document_rgba8(*doc);
   QImage full(doc->width(), doc->height(), QImage::Format_RGBA8888);
   if (full.isNull()) { throw std::runtime_error(plain_utf8(tr("Could not allocate the preview image."))); }

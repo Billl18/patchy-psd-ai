@@ -476,7 +476,55 @@ EncodedLayer encode_layer(const Layer& layer, bool large_document, bool bottom_r
     }
   }
 
-  const auto pixel_count = static_cast<std::size_t>(pixels.width()) * static_cast<std::size_t>(pixels.height());
+  // Trim empty alpha margins from non-background 8-bit RGBA layers (zero pixel loss,
+  // cuts empty padding inside Smart Object channel records just like Photoshop).
+  PixelBuffer encode_pixels = pixels;
+  if (!photoshop_background && encode_pixels.format().channels == 4 &&
+      !layer.psd_native_colors() && !layer_is_text(layer) &&
+      !layer.mask().has_value() && derived_plane.bounds.empty()) {
+    const int pw = encode_pixels.width();
+    const int ph = encode_pixels.height();
+    const auto* raw = encode_pixels.data().data();
+    int min_x = pw;
+    int min_y = ph;
+    int max_x = -1;
+    int max_y = -1;
+    for (int py = 0; py < ph; ++py) {
+      const auto* row = raw + static_cast<std::size_t>(py) * pw * 4U;
+      for (int px = 0; px < pw; ++px) {
+        if (row[static_cast<std::size_t>(px) * 4U + 3U] != 0U) {
+          if (px < min_x) min_x = px;
+          if (px > max_x) max_x = px;
+          if (py < min_y) min_y = py;
+          if (py > max_y) max_y = py;
+        }
+      }
+    }
+    if (max_x < min_x) {
+      encoded.bounds = Rect{encoded.bounds.x, encoded.bounds.y, 0, 0};
+      encode_pixels = PixelBuffer();
+    } else {
+      min_x = std::max(0, min_x - 1);
+      min_y = std::max(0, min_y - 1);
+      max_x = std::min(pw - 1, max_x + 1);
+      max_y = std::min(ph - 1, max_y + 1);
+      if (min_x > 0 || min_y > 0 || max_x < pw - 1 || max_y < ph - 1) {
+        const int cw = max_x - min_x + 1;
+        const int ch = max_y - min_y + 1;
+        PixelBuffer cropped(cw, ch, encode_pixels.format());
+        const auto row_bytes = static_cast<std::size_t>(cw) * 4U;
+        for (int cy = 0; cy < ch; ++cy) {
+          std::copy_n(raw + (static_cast<std::size_t>(min_y + cy) * pw + min_x) * 4U,
+                      row_bytes,
+                      cropped.data().data() + static_cast<std::size_t>(cy) * row_bytes);
+        }
+        encoded.bounds = Rect{encoded.bounds.x + min_x, encoded.bounds.y + min_y, cw, ch};
+        encode_pixels = std::move(cropped);
+      }
+    }
+  }
+
+  const auto pixel_count = static_cast<std::size_t>(encode_pixels.width()) * static_cast<std::size_t>(encode_pixels.height());
   encoded.channels.reserve(channel_ids.size());
   for (std::size_t channel_index = 0; channel_index < channel_ids.size(); ++channel_index) {
     const auto channel_id = channel_ids[channel_index];
@@ -485,16 +533,18 @@ EncodedLayer encode_layer(const Layer& layer, bool large_document, bool bottom_r
           layer.mask().has_value() ? layer.mask()->pixels : derived_plane.pixels;
       encoded.channels.push_back(encode_channel(channel_id, mask_pixels.width(), mask_pixels.height(),
                                                 mask_pixels.data(), large_document));
+    } else if (encode_pixels.empty()) {
+      encoded.channels.push_back(EncodedChannel{channel_id, 0, 0, kCompressionRaw, {}});
     } else {
       std::vector<std::uint8_t> channel;
       channel.resize(pixel_count, 255U);
       const auto source_channel = channel_id == kChannelTransparency ? 3 : channel_index;
-      if (source_channel < static_cast<std::size_t>(pixels.format().channels)) {
+      if (source_channel < static_cast<std::size_t>(encode_pixels.format().channels)) {
         for (std::size_t i = 0; i < pixel_count; ++i) {
-          channel[i] = pixels.data()[i * pixels.format().channels + source_channel];
+          channel[i] = encode_pixels.data()[i * encode_pixels.format().channels + source_channel];
         }
       }
-      encoded.channels.push_back(encode_channel(channel_id, pixels.width(), pixels.height(), channel, large_document));
+      encoded.channels.push_back(encode_channel(channel_id, encode_pixels.width(), encode_pixels.height(), channel, large_document));
     }
   }
   return encoded;

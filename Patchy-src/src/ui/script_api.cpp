@@ -548,6 +548,26 @@ void ScriptLayerObject::set_opacity(double opacity) {
   }
 }
 
+double ScriptLayerObject::fill_opacity() const {
+  const ScriptApiCall api_call(host_);
+  const auto* layer = read_layer();
+  return layer != nullptr ? static_cast<double>(layer->fill_opacity()) * 100.0 : 0.0;
+}
+
+void ScriptLayerObject::set_fill_opacity(double opacity) {
+  const ScriptApiCall api_call(host_);
+  if (!std::isfinite(opacity)) {
+    host_.throw_js_error(ScriptEngineHost::tr("Invalid vector option or target: %1.").arg(QStringLiteral("fillOpacity")));
+    return;
+  }
+  if (auto* layer = write_layer()) {
+    const auto before = to_qrect(layer_render_bounds(std::as_const(*layer)));
+    layer->set_fill_opacity(static_cast<float>(std::clamp(opacity, 0.0, 100.0) / 100.0));
+    host_.note_pixels_changed(session_id_, before, false);
+    host_.note_structure_changed(session_id_);
+  }
+}
+
 bool ScriptLayerObject::visible() const {
   const ScriptApiCall api_call(host_);
   const auto* layer = read_layer();
