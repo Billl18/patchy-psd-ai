@@ -72,7 +72,8 @@ Inspeksi gambar referensi dari antrean **`Text Effect`** ATAU **`scratch/text_ef
 > - `TEKit.addStudioBackdrop(doc, { centerBg, edgeBg, glowColor, glowScale: 0.85, glowOpacity: 55 })`
 > - `TEKit.addLightRays(doc, { color, sides: 26, inset: 84, blur: 28, opacity: 32 })`
 > - `TEKit.addDropShadow(doc, masterSO, { shadows: [...] })` *(1 Smart Object dengan multi `DropShadow` native!)*
-> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 32, dx, dy, frontColor, backColor, strokeSize, strokeColor, bevel, gradientOverlay })` *(maksimal **`<= 48` step** — otomatis bergradasi depan→belakang + `Outside Stroke` mulus tanpa duplikat cutout/radial!)*
+> - `TEKit.addShadedExtrusion(doc, masterSO, { steps: 32, dx, dy, frontColor, backColor, strokeSize, strokeColor, perSliceStroke, stickerSize, stickerColor, bevel, gradientOverlay, dropShadow })` *(maksimal **`<= 48` step** — otomatis bergradasi depan→belakang + `Outside Stroke` mulus; jika butuh outline luar/sticker, isi `stickerSize` & `stickerColor` agar otomatis dibangun terpisah di belakang tanpa konflik Photoshop!)*
+> - `TEKit.addStickerContour(doc, masterSO, { size, color, innerStrokeSize, dx, dy, steps: 20, dropShadow })` *(membuat outer sticker contour mulus di belakang 3D extrusion **tanpa** menaruh `Stroke`/`OuterGlow` di level Group pembungkus child ber-`Outside Stroke`)*
 > - `TEKit.addRadialRim360(doc, masterSO, { radius, color, stops, bevel, fillColor, innerShadow })` *(**1 Smart Object** memakai `Outside Stroke` + `BevelEmboss` bulat mulus 360°, bukan 16× clone bergerigi!)*
 > - `TEKit.addTextFace(doc, masterSO, { stops, angle, bevel, innerGlow, innerShadow })` *(1 Smart Object bergradasi + bevel + inner glow)*
 > - `TEKit.addInnerBevelShadow(doc, masterSO, ...)` & `TEKit.addInnerBevelHighlight(doc, masterSO, ...)`
@@ -114,9 +115,11 @@ Patchy scripting & PSD exporter mendukung penuh **Photoshop Layer Styles (`lfx2`
 
 1. **Multi Drop Shadow & Soft Shadow (`dropShadows`)**:
    - Pakai **1 Smart Object** dengan `dropShadows: [{ color, opacity, angle, distance, spread, size, layerConceals }]` (boleh 2–3 entri bertingkat dari contact shadow tajam ke soft ambient shadow). **DILARANG** membuat 5–10 copy Gaussian Blur `subtract` karena tiap blur menghabiskan ~850 KB!
-2. **Shaded 3D Extrusion + Outer Rounded Shell (`32–42` steps maks!)**:
+2. **Shaded 3D Extrusion + Outer Rounded Shell & Sticker Contour (`28–42` steps maks!)**:
    - Tumpuk **`28–42` duplikat Smart Object** tergeser bertahap ke `(dx, dy)` menggunakan `TEKit.addShadedExtrusion(...)` — **TIDAK PERLU** `[AUTO] Stencil Mask` maupun `[AUTO] Cutout (subtract)` sama sekali!
    - Gunakan `strokeSize` (`Outside Stroke`) + gradasi depan→belakang (`frontColor`→`backColor`) atau Group `BevelEmboss` + `GradientOverlay` untuk efek krom/metalik 3D yang mulus membulat (zero gerigi!).
+   - **ATURAN KRITIS PHOTOSHOP (ANTI-KOTAK PUTIH / BOUNDING-BOX BUG):** **DILARANG keras** memasang `strokes` (`Outside`) atau `outerGlows` pada **Group** yang membungkus child layer yang juga memakai `strokes` (`position: "outside"`) — di Adobe Photoshop hal itu merender kotak persegi penuh seukuran bounding box layer!
+     - Jika **child sudah memakai `Outside Stroke`** (mis. `perSliceStroke: true` untuk sudut extrusion tebal) dan Anda butuh **sticker outline luar** (seperti outline putih di sekeliling extrusion 3D): **jangan taruh `Stroke` / `OuterGlow` di Group!** Gunakan opsi `stickerSize` + `stickerColor` pada `TEKit.addShadedExtrusion(...)` atau panggil `TEKit.addStickerContour(...)` di grup terpisah tepat di bawah group 3D (`DropShadow` aman dipasang di Group).
 3. **Rim / Bevel / Border 360° Mulus (`strokes` + `bevels`)**:
    - **KESALAHAN LAMA (SUDAH DILARANG):** menggandakan Smart Object 8–20 arah radial untuk memalsukan outline/bevel — hasilnya bergerigi dan memboroskan puluhan MB.
    - **WAJIB PAKAI NATIVE STROKE & BEVEL:** Cukup **1 Smart Object** per lapis rim (`fillOpacity = 0` untuk ring/stroke saja, atau `100` dengan `colorOverlays`/`gradientOverlays` untuk tray dasar) + `strokes: [{ size, position: "outside", color/gradient }]` + `bevels: [{ style: "inner-bevel", technique: "smooth", depth, size, soften, angle, glossContour: "Ring"|"Linear", highlightOpacity, shadowOpacity }]`.
@@ -131,7 +134,7 @@ Patchy scripting & PSD exporter mendukung penuh **Photoshop Layer Styles (`lfx2`
    - `3D Drop Shadow` (1 layer multi-`DropShadow`)
    - `Background & Studio Glow` (`[COLOR] Background Fill (Double-Click Box)` solid/gradient + `Sunburst` / aksen ringan)
    - Semua nama layer & group wajib **Bahasa Inggris**.
-   - **Larangan Mutlak:** DILARANG membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`, DILARANG `[AUTO] Black Outside` / `Subtract` stencil berlipat ganda, dan DILARANG looping `steps * radialDirections`!
+   - **Larangan Mutlak:** DILARANG membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`, DILARANG `[AUTO] Black Outside` / `Subtract` stencil berlipat ganda, DILARANG looping `steps * radialDirections`, dan **DILARANG menaruh `strokes`/`outerGlows` di level Group di atas child yang juga memakai `Outside Stroke` (`position: "outside"`)**!
 
 ---
 
