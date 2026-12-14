@@ -1,112 +1,74 @@
 ---
 name: graphic-design
 description: >-
-  Professional graphic design & layout skill for producing eye-catching,
-  well-structured editable PSD designs (posters, Instagram feeds/stories,
-  banners, flyers, thumbnails, social media visuals) in Patchy.
+  Professional graphic design & layout skill for producing 100% Canva-,
+  Photoshop-, and Photopea-compatible editable 4K PSD designs (posters,
+  social feeds, stories, banners, flyers, thumbnails) in Patchy.
 ---
 
-# Graphic Design & Eye-Catching Layout Skill
+# Graphic Design & Canva-Compatible Layout Skill
 
-Gunakan skill ini setiap kali user meminta pembuatan **Desain Grafis / Layouting PSD** — seperti **Poster, Feed Instagram, Story/Reels, Banner Promo/Web, Flyer, Brosur, Thumbnail, Key Visual Event, atau Carousel**.
+Gunakan skill ini untuk setiap pembuatan **Desain Grafis / Layouting PSD** (Poster, Feed IG, Story/Reels, Banner Web/Promo, Flyer, Thumbnail, Key Visual, Carousel).
 
-> **Prinsip Utama**:
-> 1. **Desain Bukan Sekadar Menempel Elemen**: Setiap desain wajib punya **Hierarki Visual jelas** (mana yang dilihat di 1 detik pertama, detik kedua, dan detik ketiga), **keseimbangan ruang kosong (*breathing room*)**, dan **titik fokus (*focal point*)** yang kuat.
-> 2. **100% Editable & Non-Destruktif di Patchy / Photoshop / Photopea**: Semua teks memakai native editable Text Layer, elemen tertata dalam group Bahasa Inggris yang logis (`Typography & CTA`, `Main Subject`, `Accents & Badges`, `Backdrop & Lighting`), dan bebas typo atau layer berantakan.
-
----
-
-## Engine Wajib (Tanpa Compile C++ Manual!)
-
-- **Eksekusi langsung via Runner CLI (Lintas Platform Windows & Linux)**:
-  ```bash
-  python scripts/run_patchy.py <script.js>
-  ```
-  (atau `python3 scripts/run_patchy.py <script.js>` di Linux). Runner ini otomatis memasang font di `fonts/`, menyiapkan `bin/patchy/AppRun` (Linux) atau `Patchy-src/build/opt-dev/patchy.exe` (Windows), menjalankan `--headless --run-script ... --script-output ...`, dan memverifikasi `[done]`.
-- **Dilarang** meng-compile ulang C++ (`cmake`/`ninja`) di tengah sesi tugas AI.
+> **Aturan Kunci (Zero Contradiction — 100% Canva, Photoshop, & Photopea Ready)**:
+> 1. **Pemisahan Media Gradien vs Vector Shape (WAJIB!)**:
+>    - **Vector Shapes (`addShape`) & Fill Layers (`addFillLayer`)** $\rightarrow$ **WAJIB `SolidColor` (`{ type: "solid", color: "#..." }`) SAJA!** Dilarang memasang `gradient` (`GdFl`) pada `addShape` maupun `addFillLayer`, karena Canva merender gradient shape/fill menjadi **hitam pekat `#000000`**!
+>    - **Gradien Multi-Stop, Readability Scrim, Soft Radial Glow, & Ground Contact Shadow** $\rightarrow$ **WAJIB dibuat sebagai aset gambar raster PNG** (mis. disintesis mulus lewat Python/Pillow atau generator gambar di `scratch/`), lalu ditempel ke PSD menggunakan `addSmartObject` / `importFilesAsLayers`! Dengan cara ini, efek atmosfer tetap kaya dan **100% aman di Canva**.
+> 2. **Headline Tanpa Stencil `Text Effect`**:
+>    - **DILARANG** memakai kompositing `Subtract`/`Lighten`/ratusan `Linked SO` stencil di kategori `Desain` (hilang di Canva). Gunakan **Native Editable Text Layer** saja (boleh duplikasi layer teks dengan warna kontras + offset `(dx, dy)` di belakangnya untuk efek tebal/faux-3D!).
+> 3. **Bebas Hak Cipta & Etika Subjek**:
+>    - DILARANG mencantumkan nama merek/logo berhak cipta (`"Your Brand Name"`, `"@yourhandle"`). Jika menampilkan figur wanita, gunakan busana sopan berhijab rapi.
 
 ---
 
-## Fase 1 — Analisa Elemen, Konsep, & Hierarki Visual
+## Fase 0 — Generate Gambar Konsep Visual (`AUTO MESIN` / Modular Aset)
 
-Sebelum menulis script, bedah gambar referensi (atau brief/tema user) dan lakukan **analisa komponen modular**:
-
-0. **Analisa Kebutuhan Aset Gambar, Referensi Konsep, & Lintas-Skill**:
-   - **Generate Gambar Konsep Utama Terlebih Dahulu saat `AUTO MESIN`**: Sebelum mulai menulis skrip `.js` ketika tidak ada referensi dari folder antrean, **generate dulu 1 gambar komposisi poster/banner/feed konsep (`scratch/design_ref.png`)** yang estetik sesuai tren pasar (dan berbeda visual dari `6–10` gambar `MESIN_*.png` di `Sudah Di Eksekusi`). Analisa kembali palet 60-30-10, grid layout, dan hierarki visualnya sebagai acuan **~80%** sebelum membangun ke Patchy!
-   - **Pecah Komponen Desain**: Bedakan elemen mana yang bisa dibangun sebagai vector/shape/teks native di PSD (latar gradasi, card, badge, CTA, tipografi bersih, garis grid) dan elemen mana yang berupa **aset visual kompleks** (foto produk/model, ilustrasi 3D, objek utama, efek cahaya/partikel khusus, background pemandangan/tekstur rumit).
-   - **Generate Aset Per Elemen Bila Dibutuhkan**: Jika di lingkungan tugas tersedia kemampuan **image generation** dan aset visual tersebut belum disediakan sebagai file terpisah, **generate dulu aset gambarnya satu per satu secara terpisah** (misal dengan latar netral/kontras agar mudah di-cutout/mask atau di-blend bersih di PSD), lalu gabungkan di Patchy! *(Wajib patuhi seluruh batasan konten/subjek/busana yang ditetapkan oleh prompt user.)*
-   - **Headline Utama Tanpa Stencil `Text Effect` (100% Canva, Photoshop, & Photopea Ready!)**:
-     - **DILARANG** memakai teknik `Black-Knockout Stencil` (`Subtract` / `Lighten` / 20+ `Linked SO` `Edit_Text_Here.psd`) di dalam folder/task **`Desain`** — di Canva, kompositing stencil tersebut tidak terbaca sehingga teks headline akan hilang!
-     - Sebagai gantinya, bangun headline agar tetap *pop* dan menarik **hanya dengan Native Text Layer** + teknik yang 100% aman di Canva:
-       1. Gunakan font display tebal (`Montserrat` Black, `Orbitron` Black, `Fruktur`, `Knewave`, `Oi`, `Permanent Marker`) dengan warna solid kontras tinggi (dan boleh pakai 2–3 variasi ukuran/warna antar baris kalimat).
-       2. Jika ingin kesan **3D / tebal ekstra / shadow**, duplikat `Text Layer` tersebut di bawah teks utama dengan warna kontras gelap/aksen dan geser offset `(dx, dy)` beberapa piksel (stacked text shadow / faux-3D text layer — **JANGAN** pakai blend mode `Subtract`, `Lighten`, atau `Linked SO` stencil!).
-   - **WAJIB `Solid Color` untuk Semua Vector Shape (Anti-Hitam di Canva!)**:
-     - **DILARANG** memasang `gradient` fill pada `addShape` (tombol CTA pill, kartu, header kartu, ribbon badge, banner, ikon frame). Saat di-upload ke Canva, Vector Shape dengan *Gradient Fill* (`GdFl`) berubah menjadi **hitam pekat `#000000`**!
-     - Seluruh `addShape` wajib memakai **`{ type: "solid", color: "#..." }`** (`SolidColor`).
-     - Untuk efek glow/gradasi latar atmosfer yang kompleks, gunakan gambar PNG raster (`addSmartObject`) atau layer fill solid bersih — hindari `addFillLayer` gradient atau blend mode eksperimental (`Subtract`, `Color`) di atas shape.
-     - Semua layer warna yang perlu diedit user tetap memakai awalan `[COLOR] ... (Double-Click)` dengan `.colorLabel = "orange"`.
-
-1. **Format & Resolusi Tajam**:
-   - **Feed IG Portrait (paling modern & dominan)**: `1080 × 1350` (atau `2160 × 2700` HD)
-   - **Feed IG Square**: `1080 × 1080` (atau `2048 × 2048`)
-   - **Story / Reels / TikTok Cover**: `1080 × 1920`
-   - **Poster Event / Cetak Digital**: `2480 × 3508` (A4 300 DPI) atau `2048 × 2896`
-   - **Banner Web / YouTube / Header**: `1920 × 1080`, `1920 × 640`, atau `1280 × 720`
-   - *(Jika user menyebut ukuran/rasio khusus di prompt, ukuran user selalu menang.)*
-
-2. **Hierarki Informasi 3-Tingkat (Aturan Kontras Ukuran & Bobot)**:
-   - **Level 1 — Focal Visual & Main Headline**: elemen terbesar (ukuran font headline minimal **$2.5\times$ hingga $4\times$ lebih besar** dari body text), ditaruh di titik fokus utama (*Rule of Thirds*, *Centered Hero*, atau *Diagonal Dynamic*).
-   - **Level 2 — Subheadline / Tagline / Value Proposition**: penguat pesan singkat (`<= 8` kata), kontras sedang.
-   - **Level 3 — Supporting Info & CTA (`Call to Action`)**: tanggal, harga/diskon, lokasi, handle sosmed, atau tombol CTA berbentuk *pill badge* kontras tinggi.
-
-3. **Sistem Grid, Safe Margin, & *Breathing Room***:
-   - Sisakan **Safe Margin minimal `6%–8%`** di keempat sisi kanvas — **dilarang** mepet tepi atau terpotong UI sosmed.
-   - Terapkan alignment konsisten (rata kiri editorial yang rapi, atau simetris terpusat yang kokoh — jangan mencampur rata kiri-tengah-kanan sembarangan tanpa struktur!).
-   - Jaga **ruang negatif (`25%–40%` area tenang)**: jangan memenuhi setiap inci kosong dengan ornamen agar mata tidak lelah.
-
-4. **Palet Warna `60-30-10` & Keterbacaan Instan**:
-   - **60% Dominant Mood**: latar belakang berkarakter (gradasi multi-stop, vignette lembut, tekstur halus).
-   - **30% Supporting Structure**: panel card, bentuk geometris pembingkai, grid halus, warna sekunder subjek.
-   - **10% Eye-Catching Accent**: warna kontras tinggi untuk kata kunci penting di headline, *highlight* harga/diskon, garis aksen, dan tombol CTA.
-   - **Scrim / Backplate Kontras**: Jika teks ditaruh di atas foto/tekstur ramai, **wajib** pasang lapisan *gradient scrim* halus atau *backdrop blur/shadow* lembut di bawah teks sehingga teks terbaca 100% dalam sekejap.
-
-5. **Tipografi & Font Pairing (Gunakan Font yang Terpasang!)**:
-   - Pastikan font tersedia di `fonts/` atau sistem (`fc-list` di Linux):
-     - Display / Headline tegas: `Montserrat` (Black / ExtraBold), `Orbitron` (Black / Bold — futuristik/tech), `Knewave` / `Permanent Marker` / `Caveat Brush` (ekspresif/kasual/street), `Fruktur` / `Oi` (retro bold), `Press Start 2P` (pixel/gaming), `Rubik Glitch` (cyber/edgy).
-     - Subheadline / Body bersih & modern: `Montserrat` (Medium / SemiBold / Regular).
-   - Jaga kombinasi **maksimal 2 keluarga font** per desain agar tetap kohesif dan profesional.
+1. **`AUTO MESIN` (Tanpa Antrean)**: Sebelum menulis skrip Patchy `.js`, **generate terlebih dahulu 1 gambar komposisi desain utuh** (`scratch/design_ref.png`) yang segar secara visual dan berbeda dari `6–10` file `MESIN_*.png` terakhir di `Sudah Di Eksekusi`. Analisa palet `60-30-10`, grid, dan hierarki visualnya sebagai acuan **~80%** (jika dari antrean folder `Desain`, ikuti ~80% konsep & ubah ~20% aset/layout).
+2. **Generate Aset Per Elemen**: Pisahkan mana yang dibangun native di PSD (latar `SolidColor`, card, pill badge, CTA, garis grid, tipografi editable) dan mana yang berupa foto/ilustrasi produk atau karakter 3D kompleks. Generate aset visual kompleks terpisah di latar netral/kontras agar mudah di-cutout dengan **Layer Mask** bersih, dan **bungkus slot visual utama produk sebagai Smart Object** (`Product Photo (Replace Here)`) agar mudah diganti pembeli!
 
 ---
 
-## Fase 2 — Teknik Kompositing Eye-Catching di Patchy PSD
+## Fase 1 — Resolusi, Hierarki `60-30-10`, & Tipografi
 
-Bangun kedalaman visual agar desain terlihat seperti karya studio profesional (bukan flat vector tempelan):
-
-1. **Layer Stack Terstruktur (Bahasa Inggris, dari Bawah ke Atas)**:
-   - `Backdrop & Atmosphere`: solid/gradient dasar, subtle radial glow di belakang subjek utama, pola grid/dots halus (`opacity: 6%–15%`), tekstur noise/paper/halftone sangat tipis agar tidak terasa seperti plastik datar.
-   - `Depth Shapes & Framing`: bentuk geometris modern (pill, arc, rounded card, diagonal slash, wireframe ring) sebagai jangkar komposisi belakang/tengah.
-   - `Main Subject / Visual` (atau `Product Visual (Smart Object)`): foto/ilustrasi utama dengan **ground contact shadow** (elips gelap lembut di bawah produk/subjek supaya tidak melayang!), *rim light* tipis di belakang tepi subjek bila perlu.
-   - `Readability Scrim`: gradasi lembut untuk mengamankan area teks sebelum layer tulisan.
-   - `Typography & CTA`: Headline (boleh pakai emphasis 2 warna / highlight kata kunci), Subheadline, Detail Card/Row, dan **CTA Pill Button** (kotak/kapsul membulat dengan teks kontras tinggi).
-   - `Foreground Polish & Badges`: tag kategori (`NEW`, `LIMITED`, `2026`), stiker aksen, micro-icons/garis pemisah presisi, subtle light flare opsional (`screen`, opacity rendah).
-
-2. **Kualitas Eksekusi Teknis**:
-   - Susun urutan layer dengan `doc.moveLayers([layer], { parentId })` satu per satu dari bawah ke atas secara eksplisit.
-   - Semua nama layer & group wajib **Bahasa Inggris**.
-   - Jika desain memiliki slot gambar utama yang mungkin ingin diganti user (mis. foto produk di poster/feed promo), bungkus slot gambarnya sebagai **Smart Object** atau beri nama jelas seperti `Product Photo (Replace Here)`!
+1. **Resolusi Kanvas Tajam**:
+   - Dalam **`AUTO MESIN`**, sisi terpanjang wajib **minimal `3840 px`** (4K sesuai rasio yang dipilih: mis. `3072×3840` untuk 4:5 Portrait, `3840×3840` untuk 1:1 Square, `2160×3840` untuk 9:16 Story, `3840×2160` untuk 16:9 Banner).
+   - Jika user menetapkan ukuran khusus di prompt (mis. `1080×1350` IG Portrait atau `2480×3508` A4 Cetak), ukuran user selalu menang.
+2. **Hierarki Informasi 3-Tingkat**:
+   - **Level 1 — Focal Visual & Main Headline**: ukuran headline minimal **`2.5×` hingga `4×`** lebih besar dari body text.
+   - **Level 2 — Subheadline / Value Prop**: singkat (`<= 8` kata), kontras sedang.
+   - **Level 3 — Supporting Info & CTA**: tanggal, harga/diskon, handle (`@yourhandle`), & tombol CTA berbentuk *pill badge* solid kontras tinggi.
+3. **Grid, Safe Margin, & *Breathing Room***:
+   - Sisakan **Safe Margin `6%–8%`** di keempat sisi dan jaga **ruang negatif tenang `25%–40%`**.
+   - Alignment konsisten (rata kiri editorial atau simetris terpusat).
+4. **Palet `60-30-10` & Scrim Keterbacaan**:
+   - **60% Dominant Mood**: backdrop solid/tekstur + gradien atmosfer **raster PNG**.
+   - **30% Supporting Structure**: panel card & pembingkai geometris **`SolidColor`**.
+   - **10% Accent**: highlight harga/headline & tombol CTA **`SolidColor`**.
+   - Jika teks berada di atas foto/tekstur ramai, pasang **Readability Scrim raster PNG** halus di bawah layer teks agar kontras terbaca instan.
+5. **Tipografi (Maks 2 Keluarga Font)**:
+   - Gunakan font bundel `fonts/` (`Montserrat`, `Orbitron`, `Knewave`, `Permanent Marker`, `Caveat Brush`, `Fruktur`, `Oi`, `Press Start 2P`, `Rubik Glitch`) atau font sistem `fc-list`.
 
 ---
 
-## Fase 3 — Verifikasi Visual Mandiri (Critique 2 Detik) & Penyimpanan
+## Fase 2 — Susunan Layer Stack (Bahasa Inggris, Bawah ke Atas)
 
-1. **Render & Self-Critique dengan `read_file`**:
-   - Render preview `.png`/`.jpg` langsung ke folder output dan periksa seolah Anda desainer senior:
-     - [ ] **Tes 2 Detik**: Saat dilihat sekilas, apakah mata langsung tahu fokus utamanya (Headline & Visual) tanpa kebingungan?
-     - [ ] **Keterbacaan & Kontras**: Apakah semua teks (termasuk detail kecil & CTA) terbaca sangat jelas terhadap latar di belakangnya?
-     - [ ] **Alignment & Margin**: Apakah jarak kiri–kanan–atas–bawah seimbang, lurus di grid yang konsisten, dan tidak mepet tepi kanvas?
-     - [ ] **Kebersihan Overlap**: Tidak ada elemen dekoratif/tekstur yang menabrak teks penting atau membuat subjek tampak melayang tanpa bayangan.
-   - Jika ada yang terasa sempit, kurang kontras, atau kurang "pop", perbaiki komposisi & warnanya lalu render ulang sebelum selesai!
+Gunakan `doc.moveLayers([layer], { parentId })` secara eksplisit dari bawah ke atas, semua nama wajib **Bahasa Inggris**, dan semua slot warna solid editable memakai **`[COLOR] ... (Double-Click Box)`** (`.colorLabel = "orange"` — dilarang membuat `[OPTIONAL COLOR]` tersembunyi):
 
-2. **Aturan Penyimpanan (Fleksibel Mengikuti Prompt User + `aturan.md`)**:
-   - Jika user menetapkan lokasi penyimpanan, ukuran, atau format pengiriman khusus di prompt, **ikuti perintah user terlebih dahulu**.
-   - Default (`aturan.md`): simpan **1 file `.psd` final + preview-nya** ke `output/<Angka3digit>_Design_<Judul Project>/` dengan nomor urut global 3 digit (tanpa subfolder tambahan di dalamnya, tanpa file sementara).
+1. `Backdrop & Atmosphere` (`SolidColor` fill base + raster PNG gradient/radial glow/noise/pattern halus).
+2. `Depth Shapes & Framing` (bentuk geometris pembingkai `SolidColor` — pill, card, arc, ring).
+3. `Product Visual (Smart Object)` / `Main Subject` (aset utama + **raster PNG ground contact shadow** lembut di bawah objek agar tidak tampak melayang!).
+4. `Readability Scrim` (raster PNG gradient scrim lembut di bawah teks bila diperlukan).
+5. `Typography & CTA` (Native Editable Text Layers + CTA pill `SolidColor`).
+6. `Foreground Polish & Badges` (`NEW`, `LIMITED`, divider presisi, subtle light flare `screen` raster PNG).
+
+---
+
+## Fase 3 — Audit 2 Detik & Output
+
+Render `01_Desain_<Judul>.png` dan inspeksi dengan `read_file`:
+- [ ] **Tes 2 Detik**: Fokus utama (Headline + Visual + CTA) langsung terbaca dalam 2 detik pertama?
+- [ ] **Keterbacaan & Kontras**: Semua tulisan kecil, harga, dan CTA tajam terhadap latar?
+- [ ] **Alignment & Safe Margin**: Jarak 4 sisi seimbang, teks tidak menabrak ornamen, subjek punya *ground shadow* yang meyakinkan?
+- [ ] **Canva-Safe Check**: Dipastikan `0` Vector/Fill Gradient dan `0` Stencil `Text Effect`?
+
+Simpan `Desain_<Judul>.psd` + `01_Desain_<Judul>.png`, jalankan `make_comparison.py` & `pack_output.py`, lalu bersihkan `scratch/`.

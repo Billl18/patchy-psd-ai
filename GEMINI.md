@@ -1,69 +1,77 @@
 # Patchy PSD Designer — Engine & Skills Workspace
 
-Repository ini adalah **Mesin (Patchy Headless Engine) + Kumpulan Keahlian Desain (Skills)** siap pakai untuk produksi `.psd` yang kompatibel penuh dengan **Adobe Photoshop dan Photopea**.
+Repository ini adalah **Mesin (Patchy Headless Engine) + Kumpulan Keahlian Desain (Skills)** untuk produksi `.psd` yang kompatibel penuh dengan **Adobe Photoshop dan Photopea**.
 
-> **Fleksibilitas Produksi (User Prompt Always Wins)**:
-> Repo ini sengaja berperan murni sebagai **mesin dan skill**. Arahan topik, asal gambar referensi (folder mana pun, lampiran chat, URL, atau generate), aturan penjadwalan 24 jam, ukuran khusus, hingga cara/lokasi pengiriman hasil yang diberikan oleh user di prompt **selalu menjadi prioritas utama** dan mengalahkan aturan default workspace jika ada yang berbeda.
+> **Fleksibilitas Produksi (`User Prompt Always Wins`)**:
+> Repo ini berfungsi sebagai **mesin dan skill**. Arahan topik, asal gambar referensi (folder mana pun, lampiran chat, URL, atau *generate*), jadwal kerja, resolusi/ukuran khusus, hingga cara/lokasi pengiriman hasil yang ditulis user di prompt **selalu menjadi prioritas tertinggi** dan mengalahkan aturan default workspace jika berbeda.
 
-## 1. Aturan Eksekusi Kritis (JANGAN COMPILE C++)
+---
+
+## 1. Aturan Eksekusi & Keamanan Sesi Otonom
 - **DILARANG meng-compile C++ (`cmake` / `ninja`)** di dalam sesi tugas! Compile membutuhkan 20+ menit.
-- Selalu jalankan script `.js` Patchy melalui wrapper lintas-platform:
+- Selalu tulis skrip `.js` terlebih dahulu, lalu eksekusi lewat runner lintas-platform:
   ```bash
   python3 scripts/run_patchy.py scratch/my_job.js
   ```
-  (atau `python scripts/run_patchy.py ...` di Windows).
-- Wrapper ini otomatis memasang font di `fonts/`, mengunduh binary Linux prebuilt (`bin/patchy/AppRun`) dari GitHub Releases (`linux-latest`) bila belum ada, mengatur `QT_QPA_PLATFORM=offscreen`, menjalankan Patchy, dan memverifikasi `[done]`.
+  *(atau `python scripts/run_patchy.py ...` di Windows — otomatis memasang font di `fonts/`, mengunduh binary `linux-latest` bila belum ada, dan memverifikasi `[done]`.)*
+- **Anti-Confirmation / Scheduled Tasks Safety**:
+  - **DILARANG keras** menjalankan `python3 -c "..."`, `bash -c "..."`, `eval`, `cp`/`mv`, multi-line shell, atau chaining (`&&` / `;`). Gunakan skrip helper statis di `scripts/`.
 
-## 2. Routing Skill Wajib (Baca Dulu Sebelum Coding!)
-Setiap permintaan user **wajib** dirutekan ke skill yang sesuai sebelum menulis kode:
-- **Text Effect** (efek teks 3D, metallic, neon, chrome, komik, gold, dll.):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/text_effect.md`**.
-- **Mockup** (kaos, hoodie, selimut, banner, kemasan/kardus multi-sisi, buku hardcover+punggung, topi/kubah 3D, botol, mug, poster):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/template_mockup.md`** *(wajib **1 file `.psd` final** tanpa `displacement.psd`, controller **`[DOUBLE-CLICK] Edit Mockup Here`** (`green`, `opacity: 0`, tanpa `linkGroup`) di **baris #1 paling atas** + duplikat ter-warp (`masterSO.duplicate()`) di bawah `Shading`/`Highlights`/serat bahan + oklusi masker, berisi **tepat 1 layer gambar desain 2D Nano Banana bertuliskan `"Mockup Here"` sesuai rasio `W_so : H_so`**; kardus/box multi-sisi **wajib mockup semua sisi yang tampak jelas** [pisah per panel atau wrap 1 desain], buku **wajib full-bleed ke engsel/punggung + tekstur linen**, dan topi/kubah **wajib `4×4` lengkung 2-sumbu + belok jahitan tengah**)*.
-- **Desain Grafis & Layouting** (poster, feed Instagram, story, banner web/promo, flyer, thumbnail, carousel, layout eye-catching):
-  $\rightarrow$ Baca & patuhi `aturan.md` dan **`skill/graphic_design.md`** *(100% Canva-compatible: pakai Native Text Layer untuk headline tanpa `Text Effect` stencil `Subtract`/`Lighten`/`Linked SO`, dan wajib `SolidColor` pada semua Vector Shape — dilarang Gradient Shape agar tidak jadi hitam saat di-upload ke Canva)*.
-- **Tugas desain PSD lainnya**:
+---
+
+## 2. Routing Skill Wajib (Single Source of Truth)
+Baca `aturan.md` dan **tepat 1 skill** yang sesuai sebelum menulis kode `.js`. **Semua detail teknis desain, geometri, & kompatibilitas berada di file skill masing-masing:**
+- **Text Effect** (efek teks 3D, metallic, neon, chrome, komik, gold, liquid, dll.):
+  $\rightarrow$ Baca & patuhi `aturan.md` + **`skill/text_effect.md`**.
+- **Mockup** (kaos, hoodie, selimut, banner, kemasan/box, buku hardcover, topi/kubah, botol, mug, poster, dll.):
+  $\rightarrow$ Baca & patuhi `aturan.md` + **`skill/template_mockup.md`**.
+- **Desain Grafis & Layouting** (poster, feed IG, story, banner web/promo, flyer, thumbnail, carousel):
+  $\rightarrow$ Baca & patuhi `aturan.md` + **`skill/graphic_design.md`**.
+- **Tugas PSD lainnya**:
   $\rightarrow$ Baca & patuhi `aturan.md`.
 
-## 3. Font & Kompatibilitas Photopea
-- Engine Patchy di repo ini sudah memiliki fix native `TySh` (`psd_text_write.cpp`) sehingga layer teks langsung bersih dan bisa diedit di **Photopea** maupun Photoshop.
-- Di container Linux, bundel 34 font OFL di `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) otomatis diinstall ke fontconfig agar metrik teks stabil. Cek juga `fc-list` bila butuh keluarga font sistem lainnya.
+---
 
-## 4. Aturan Output, Unattended Mode, & Verifikasi
-- **Anti-Confirmation / Scheduled Tasks Safety**:
-  - **DILARANG keras menjalankan `python3 -c "..."`, `bash -c "..."`, `eval`, atau one-liner shell inline** (terutama untuk membuat ZIP atau mengedit file), karena pola tersebut memicu dialog *"flagged as potentially unsafe"* dan menghentikan tugas terjadwal otomatis!
-  - Selalu tulis file `.js` terlebih dahulu lalu jalankan `python3 scripts/run_patchy.py scratch/job.js` (JANGAN jalankan perintah multi-baris, `cp`/`mv`, atau chaining `&&`/`;`!).
-  - Pastikan output akhir selalu bersih (**1 file `.psd` matang + gambar preview**, tanpa file map eksternal `displacement.psd` maupun file bantu `scratch/`).
-- **Penamaan File Wajib Awalan Kategori & Thumbnail `01_` Etalase**:
-  - **Text Effect**: `Text Effect_<Judul>.psd` (mis. `Text Effect_Neon_Cyber_2026.psd`), thumbnail **`01_Text Effect_<Judul>.png`**, dan arsip `Text Effect_<Judul>.zip`.
-  - **Mockup**: `Mockup_<Judul>.psd`, thumbnail **`01_Mockup_<Judul>.png`**, dan arsip `Mockup_<Judul>.zip`.
-  - **Desain**: `Desain_<Judul>.psd`, thumbnail **`01_Desain_<Judul>.png`**, dan arsip `Desain_<Judul>.zip`.
-- Kemas ke **1 file `.zip`** menggunakan `python3 scripts/pack_output.py <folder_output>` — di dalam `.zip` langsung berisi folder **`File Asli/`** (`.psd` terkompres `ZIP_DEFLATED`) dan **`Thumbnail/`** (`01_<Nama>.png`) tanpa folder pembungkus ekstra!
-- **WAJIB Buat Gambar Perbandingan 1 Frame (`make_comparison.py`)**:
-  ```bash
-  python3 scripts/make_comparison.py --ref <ref_nanobanana_atau_antrean> --result <folder_output>/01_<Nama>.png --out scratch/comparison_<slug>.png
-  ```
-- Semua nama layer dan group wajib dalam **Bahasa Inggris**.
-- **UX Ganti Warna & Efisiensi Layer Wajib**: Pakai native `layer.setLayerStyle(...)` (`lfx2`) + `fillOpacity` untuk Stroke/Bevel/Glow/DropShadow pada Text Effect (hindari `[AUTO] Black Outside` / ratusan duplikat stencil/radial yang membengkakkan file > 80 SO), gunakan `addFillLayer` **`[COLOR] ... (Double-Click Box)`** (`colorLabel: "orange"`) untuk warna background/aksen solid/gradient, dan **DILARANG** membuat layer mati `[OPTIONAL COLOR] (blendMode: "color", visible: false)`.
-- Selalu render preview `.png` / `.jpg` dan inspeksi secara visual sebelum melaporkan selesai. Kemas via `python3 scripts/pack_output.py <folder_output>` (`File Asli/<Nama>.psd` + `Thumbnail/01_<Nama>.png`), lalu terapkan aturan **1x Upload Drive Anti-Maksa**:
-  - **WAJIB HANYA 1 KALI kesempatan** mencoba unggah `<Nama>.zip` ke folder tanggal **`Hasil PSD / <Hari>, DD-MM-YYYY/`** di Google Drive!
-  - **JIKA GAGAL / TIMEOUT / DITOLAK pada percobaan pertama**: **DILARANG mengulang-ulang upload, mengompres ulang, menurunkan resolusi/kualitas, atau mengutak-atik PSD!** Cukup buat **1 file penanda `.txt`** di dalam folder tanggal **`Hasil PSD / <Hari>, DD-MM-YYYY/`** bernama **`[Send Chat]_<Nama>.txt`** (mis. `[Send Chat]_Mockup_Coffee_Pouch.txt`, berisi keterangan singkat bahwa `<Nama>.psd` / `<Nama>.zip` gagal terunggah ke Drive dan dikirim ke chat).
-  - Dalam kondisi berhasil maupun gagal upload Drive, **tetap kirim `<Nama>.zip` + tampilkan langsung gambar perbandingan `scratch/comparison_<slug>.png` di chat!** Di chat **tidak perlu ringkasan panjang** — cukup tulis **`"Sudah beres."`** (atau tambah info singkat bila gagal ke Drive / info filter `Name: [COLOR]` & `[DOUBLE-CLICK]`).
+## 3. Font & Kompatibilitas
+- Engine Patchy sudah memiliki perbaikan native `TySh` (`psd_text_write.cpp`), native Layer Styles (`lfx2`), `4×4` Bezier Warp, & `PlLd`/`SoLd` Smart Objects agar bersih di **Adobe Photoshop dan Photopea**.
+- Bundel 34 font OFL di `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) otomatis terpasang saat memakai `run_patchy.py`. Cek `fc-list` di Linux jika butuh font sistem lain.
+- Semua nama layer dan group `.psd` wajib dalam **Bahasa Inggris**.
 
-## 5. Aturan Google Drive Otonom + Balanced `AUTO MESIN` (Hemat Token)
-Jika task memakai alur antrean Google Drive **`Psd Maker Gemini Web App`**:
-1. Cari folder **`Psd Maker Gemini Web App`** (buat jika belum ada; **jangan duplikat**), lalu pastikan tersedia subfolder:
-   - `Text Effect`
-   - `Mockup`
-   - `Desain`
-   - `Hasil PSD` *(folder tanggal WIB `<Hari>, DD-MM-YYYY` berisi file `.zip`)*
-   - `Sudah Di Eksekusi` *(tetap dipakai untuk arsip antrean & penanda `MESIN_` perbandingan visual!)*
-2. Periksa antrean FIFO (`createdTime ASC`) di `Text Effect`, `Mockup`, dan `Desain`:
-   - Jika ADA gambar -> kerjakan sesuai skill masing-masing, buat `scratch/comparison_<slug>.png`, coba unggah `.zip` **maksimal 1x saja** ke **`Hasil PSD / <Hari>, DD-MM-YYYY/`** (jika 1x itu gagal, **jangan kompres/turunkan resolusi lagi** — cukup taruh file **`[Send Chat]_<Nama>.txt`** di folder tanggal tersebut!), tetap kirim `.zip` & gambar perbandingan di chat, lalu **pindahkan** gambar sumbernya ke **`Sudah Di Eksekusi`** sekaligus unggah `scratch/comparison_<slug>.png` dinamai **`COMPARE_<TextEffect|Desain|Mockup>_<slug>.png`**.
-3. **JIKA KETIGA FOLDER ANTREAN KOSONG -> MODE `AUTO MESIN` (Tidak Berhenti Kosong!):**
-   - Query **HANYA `15–25` file berawalan `MESIN_` terbaru** di **`Sudah Di Eksekusi`** (`name contains 'MESIN_'`, `orderBy modifiedTime desc`, batas `25` file), lalu **buka & inspeksi visual `6–10` gambar `MESIN_*.png` terbaru** agar karya baru tidak mirip secara visual dengan hasil sebelumnya!
-   - Gunakan algoritma **Least-Used + Anti-Streak** menyeimbangkan porsi `MESIN_TextEffect_`, `MESIN_Desain_`, dan `MESIN_Mockup_` agar tidak pernah menumpuk di satu jenis saja:
-     - **`Text Effect`**: WAJIB rancang prompt gambar *text effect* ahli -> *generate* gambar acuan **`scratch/text_effect_ref.png`** terlebih dahulu -> rekonstruksi ke `.psd` 4K dengan target **~90%+ kemiripan visual** terhadap gambar tersebut + **WAJIB** beri grup `Presentation Labels` bertuliskan **`"Editable Text Effect .psd"`** & `"Text Effect | PSD file"`.
-     - **`Desain`**: WAJIB rancang prompt komposisi desain tren pasar -> *generate* gambar acuan visual **`scratch/design_ref.png`** terlebih dahulu (atau *remix* visual fleksibel dari `MESIN_*.png`) -> analisa ulang tata letak, palet, & komponennya lalu bangun `.psd` **~80% setia** di kanvas 4K **100% Canva-compatible** (`SolidColor` + Native Text, wanita berhijab sopan).
-     - **`Mockup`**: *(Khusus `AUTO MESIN`)* generate **1 foto objek produk polos 2K** terlebih dahulu (`scratch/mockup_ref.png` — kaos, kemasan packaging, mug, totebag, botol, dll. dengan permukaan polos bersih). **Selanjutnya (wajib baik untuk antrean `Mockup` maupun `AUTO MESIN`)**: setelah mengukur dimensi Smart Object `(W_so, H_so)` & lolos uji grid, generate **1 desain grafis 2D datar via Nano Banana** (`scratch/mockup_artwork.png`, rasio aspek menyesuaikan `W_so : H_so`, wajib bertuliskan **`"Mockup Here"`** tanpa mengarang nama brand fiktif!) dan pasang ke dalam Smart Object sebagai **1 layer tunggal saja** (`Mockup Here (Replace This Layer)` — dilarang membuat desain multi-layer bawaan Patchy di dalam Smart Object!). Taruh master controller **`[DOUBLE-CLICK] Edit Mockup Here`** (`green`, `opacity: 0`, tanpa `linkGroup`) di **baris #1 paling atas** dan taruh duplikat ter-warp (`masterSO.duplicate()`) di bawah `Shading`/`Highlights` + masker oklusi (`skill/template_mockup.md`, tanpa `displacement.psd`).
-   - Buat gambar perbandingan **`scratch/comparison_<slug>.png`** (Referensi Nano Banana vs Hasil PSD), coba unggah `.zip` **maksimal 1x saja** ke **`Hasil PSD / <Hari>, DD-MM-YYYY/`** (jika 1x itu gagal, **jangan kompres/turunkan resolusi lagi** — cukup taruh file **`[Send Chat]_<Nama>.txt`** di folder tanggal tersebut!), **kirim `.zip` + tampilkan `scratch/comparison_<slug>.png` di chat**, dan unggah **`scratch/comparison_<slug>.png`** ke **`Sudah Di Eksekusi`** dinamai **`MESIN_<TextEffect|Desain|Mockup>_<slug>.png`** (**di `Sudah Di Eksekusi` tetap tanpa `.txt`**)!
+---
+
+## 4. Penamaan Output, Packaging `.zip`, & Perbandingan Visual
+1. Bersihkan file uji sementara di `scratch/` dan pastikan output akhir bebas file `displacement.psd` eksternal.
+2. **Penamaan Wajib Awalan Kategori + Thumbnail `01_` Etalase**:
+   - **Text Effect**: `Text Effect_<Judul>.psd`, thumbnail **`01_Text Effect_<Judul>.png`**, arsip `Text Effect_<Judul>.zip`.
+   - **Mockup**: `Mockup_<Judul>.psd`, thumbnail **`01_Mockup_<Judul>.png`**, arsip `Mockup_<Judul>.zip`.
+   - **Desain**: `Desain_<Judul>.psd`, thumbnail **`01_Desain_<Judul>.png`**, arsip `Desain_<Judul>.zip`.
+3. Kemas ke **1 file `.zip`** via perintah statis:
+   ```bash
+   python3 scripts/pack_output.py <folder_output> --name "<Prefix_Judul>"
+   ```
+   *(Menghasilkan tepat `File Asli/<Nama>.psd` terkompres `ZIP_DEFLATED` + `Thumbnail/01_<Nama>.png` langsung di root ZIP.)*
+4. Buat **1 gambar perbandingan berdampingan** (`Referensi / Nano Banana` vs `Hasil PSD`):
+   ```bash
+   python3 scripts/make_comparison.py --ref <ref_img> --result <folder_output>/01_<Nama>.png --out scratch/comparison_<slug>.png
+   ```
+
+---
+
+## 5. Alur Google Drive Otonom + Balanced `AUTO MESIN`
+Jika task memakai alur Google Drive **`Psd Maker Gemini Web App`**:
+1. Cari folder **`Psd Maker Gemini Web App`** (buat hanya jika belum ada; **jangan duplikat**) dan pastikan tersedia 5 subfolder:
+   `Text Effect`, `Mockup`, `Desain`, `Hasil PSD`, `Sudah Di Eksekusi`.
+2. Cek antrean **FIFO (`createdTime ASC`)** di `Text Effect`, `Mockup`, dan `Desain` (abaikan `Sudah Di Eksekusi`):
+   - **Jika ADA gambar** $\rightarrow$ ambil **1 gambar terlama**, kerjakan sesuai skill kategorinya.
+   - **Jika KETIGA folder antrean kosong** $\rightarrow$ jalankan **Mode `AUTO MESIN`**:
+     1. Query **HANYA `15–25` file berawalan `MESIN_` terbaru** di `Sudah Di Eksekusi` (`name contains 'MESIN_'`, `orderBy modifiedTime desc`, batas `25`), lalu **buka & inspeksi visual `6–10` gambar `MESIN_*.png` terbaru** agar karya baru kontras dan tidak mengulang konsep sebelumnya.
+     2. Gunakan **Least-Used + Anti-Streak** untuk menyeimbangkan porsi `TextEffect`, `Desain`, dan `Mockup`.
+     3. **Wajib generate dulu gambar referensi visual di `scratch/`** (`scratch/text_effect_ref.png`, `scratch/design_ref.png`, atau foto produk polos 2K `scratch/mockup_ref.png`) — atau *remix* visual fleksibel dari `MESIN_*.png` — lalu ikuti instruksi rekonstruksi di skill masing-masing.
+3. **Aturan 1x Upload Drive Anti-Maksa + Fallback Chat**:
+   - Siapkan folder tanggal WIB (`UTC+7`) format **`<Hari>, DD-MM-YYYY`** di dalam **`Hasil PSD/`**.
+   - Coba unggah `<Nama>.zip` ke folder tanggal tersebut **TEPAT 1 KALI SAJA**.
+   - **Jika percobaan ke-1 gagal / timeout / ditolak**: **DILARANG keras** mengulang upload, mengompres ulang, menurunkan resolusi, atau mengubah isi PSD! Langsung buat 1 file marker `.txt` di **`Hasil PSD / <Hari>, DD-MM-YYYY/`** bernama **`[Send Chat]_<Nama>.txt`** (berisi keterangan singkat bahwa `<Nama>.psd` / `.zip` gagal ke Drive dan dikirim ke chat).
+   - Baik berhasil maupun gagal ke Drive, **tetap kirim `<Nama>.zip` dan tampilkan langsung `scratch/comparison_<slug>.png` di chat!** Balas singkat: **`"Sudah beres."`** (atau tambah catatan singkat bila gagal ke Drive).
+4. **Arsip `Sudah Di Eksekusi` (1 PNG Saja, Tanpa `.txt`)**:
+   - Mode antrean: **pindahkan** file sumber ke `Sudah Di Eksekusi` **dan** unggah `scratch/comparison_<slug>.png` sebagai **`COMPARE_<TextEffect|Desain|Mockup>_<slug>.png`**.
+   - Mode `AUTO MESIN`: unggah `scratch/comparison_<slug>.png` langsung ke `Sudah Di Eksekusi` sebagai **`MESIN_<TextEffect|Desain|Mockup>_<slug>.png`** (**tanpa** membuat file `.txt` log).

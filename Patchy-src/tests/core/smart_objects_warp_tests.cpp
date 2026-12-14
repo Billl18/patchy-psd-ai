@@ -1741,6 +1741,13 @@ void smart_object_authored_plld_round_trips_and_warps() {
 
   const auto plld = patchy::psd::author_placed_layer_plld_payload(placement);
   CHECK((plld.size() % 4U) == 0U);
+  // Header layout before warp descriptor: "plcL"(4) + ver(4) + pascal(1+len) + 4*u32(16) + 8*f64(64).
+  const std::size_t warp_header_offset = 4U + 4U + 1U + placement.uuid.size() + 16U + 64U;
+  CHECK(plld.size() >= warp_header_offset + 8U);
+  CHECK(plld[warp_header_offset] == 0U && plld[warp_header_offset + 1U] == 0U &&
+        plld[warp_header_offset + 2U] == 0U && plld[warp_header_offset + 3U] == 0U);
+  CHECK(plld[warp_header_offset + 4U] == 0U && plld[warp_header_offset + 5U] == 0U &&
+        plld[warp_header_offset + 6U] == 0U && plld[warp_header_offset + 7U] == 16U);
   const auto parsed = patchy::psd::parse_placed_layer_block("PlLd", plld);
   CHECK(parsed.has_value());
   CHECK(parsed->placement.uuid == placement.uuid);
@@ -1759,6 +1766,11 @@ void smart_object_authored_plld_round_trips_and_warps() {
   const auto warped = patchy::psd::regenerate_placed_layer_payload("PlLd", plld, placement, &warp);
   CHECK(warped.has_value());
   CHECK((warped->size() % 4U) == 0U);
+  CHECK(warped->size() >= warp_header_offset + 8U);
+  CHECK((*warped)[warp_header_offset] == 0U && (*warped)[warp_header_offset + 1U] == 0U &&
+        (*warped)[warp_header_offset + 2U] == 0U && (*warped)[warp_header_offset + 3U] == 0U);
+  CHECK((*warped)[warp_header_offset + 4U] == 0U && (*warped)[warp_header_offset + 5U] == 0U &&
+        (*warped)[warp_header_offset + 6U] == 0U && (*warped)[warp_header_offset + 7U] == 16U);
   const auto reparsed = patchy::psd::parse_placed_layer_block("PlLd", *warped);
   CHECK(reparsed.has_value() && reparsed->placement.uuid == placement.uuid);
 }

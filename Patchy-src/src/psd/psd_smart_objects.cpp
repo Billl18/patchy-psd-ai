@@ -2745,11 +2745,20 @@ std::optional<std::vector<std::uint8_t>> regenerate_placed_layer_payload(
       bool patched_tail = false;
       if (warp != nullptr && reader.remaining() >= 4U) {
         try {
-          const auto desc_version = reader.read_u32();
+          const auto warp_or_desc_version = reader.read_u32();
+          std::optional<std::uint32_t> warp_version;
+          auto desc_version = warp_or_desc_version;
+          if (warp_or_desc_version != 16U && reader.remaining() >= 4U) {
+            warp_version = warp_or_desc_version;
+            desc_version = reader.read_u32();
+          }
           if (desc_version == 16U) {
             auto warp_descriptor = read_descriptor(reader);
             if (warp_descriptor.class_id == "warp") {
               patch_warp_descriptor_object(warp_descriptor, placement, warp, placed_type == 1U);
+              if (warp_version.has_value()) {
+                writer.write_u32(*warp_version);
+              }
               writer.write_u32(desc_version);
               write_descriptor(writer, warp_descriptor);
               while ((writer.bytes().size() % 4U) != 0U) {
@@ -2913,6 +2922,8 @@ std::vector<std::uint8_t> author_placed_layer_plld_payload(const SmartObjectPlac
     write_f64(writer, value);
   }
   const auto warp_value = make_warp_descriptor_value(placement, vector_bounds, warp);
+  // Photoshop's PlLd layout expects u32 warp version (0) before descriptor version (16).
+  writer.write_u32(0);
   writer.write_u32(16);
   write_descriptor(writer, *warp_value.object_value);
   while ((writer.bytes().size() % 4U) != 0U) {

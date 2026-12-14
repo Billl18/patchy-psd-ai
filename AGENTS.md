@@ -1,24 +1,34 @@
 # Patchy PSD Designer — Engine & Skills Instructions
 
-This repository serves strictly as the **Engine + Design Skills** for automated/scheduled PSD production compatible with **Adobe Photoshop and Photopea** (without requiring an MCP server).
+This repository serves as the **Headless PSD Engine + Design Skills** for automated/scheduled PSD production compatible with **Adobe Photoshop and Photopea**.
 
-## Mandatory Rules
-1. **User Instructions Override Defaults**: Source images/references, topics, scheduling behavior, custom dimensions, and destination paths/delivery instructions given in the user's prompt always take precedence over workspace defaults.
-2. **NEVER compile C++ (`cmake` / `ninja`) during a task.** Always execute Patchy `.js` scripts via:
+> **User Prompt Always Wins**:
+> Reference sources, topics, schedules, custom dimensions/resolutions, and delivery instructions specified in the user's prompt always override workspace defaults.
+
+## 1. Execution & Unattended Safety
+1. **NEVER compile C++ (`cmake` / `ninja`) during a task.** Run all Patchy `.js` scripts via:
    ```bash
-   python3 scripts/run_patchy.py <script.js>
+   python3 scripts/run_patchy.py scratch/my_job.js
    ```
-   (On Linux this auto-installs `fonts/` and fetches the prebuilt binary from `linux-latest` via `scripts/setup_linux.sh`.)
-3. **Skill Routing (Read before coding)**:
-   - **Text Effect** (3D/stylized typography) -> Read `aturan.md` and `skill/text_effect.md` (strictly 1:1 Smart Object matching target document size + stencil compositing).
-   - **Mockup** (apparel, blanket, banner, packaging, drinkware, curved/occluded surfaces) -> Read `aturan.md` and `skill/template_mockup.md` (single clean `.psd` preserving source photo aspect ratio, zero external `displacement.psd`, top-most row #1 green controller **`[DOUBLE-CLICK] Edit Mockup Here`** at `opacity: 0` with no `linkGroup` driving linked `masterSO.duplicate()` warped layer(s) under `Shading`/`Highlights` + occlusion mask, inner SO containing **strictly 1 single raster layer** of a flat 2D Nano Banana graphic generated at a ratio matching `W_so : H_so` with **`"Mockup Here"`** typography instead of fake brand names or multi-layer Patchy placeholders, pixel relief/wave analysis, dynamic `4x4` / Linked Multi-Zone Warp, full-grid visual test).
-   - **Graphic Design / Layouting** (posters, IG feeds/stories, banners, flyers, thumbnails) -> Read `aturan.md` and `skill/graphic_design.md`.
-   - Other PSD work -> Read `aturan.md`.
-4. **Unattended / Output Hygiene**:
-   - **Never** run inline `python3 -c`, `bash -c`, or `eval` one-liners (they trigger safety confirmation prompts in unattended/scheduled runs). Write `.js` files and execute `python3 scripts/run_patchy.py <file.js>`.
-   - Deliver **1 final `.psd` + preview `.png`** with mandatory category prefix (**`Text Effect_<Title>.psd`**, **`Mockup_<Title>.psd`**, or **`Desain_<Title>.psd`**, and 2-digit storefront thumbnail prefix **`01_<Name>.png`** & `<Name>.zip`), packed via `python3 scripts/pack_output.py <Folder>` (`File Asli/<Name>.psd` compressed with `ZIP_DEFLATED` + `Thumbnail/01_<Name>.png`), AND build a 1-frame side-by-side comparison PNG (`python3 scripts/make_comparison.py --ref <ref_or_nanobanana> --result <Folder>/01_<Name>.png --out scratch/comparison_<slug>.png`).
-   - **Dual Delivery (1-Shot Drive Upload + Chat Fallback Marker)**: Attempt to upload `.zip` into Google Drive **`Psd Maker Gemini Web App / Hasil PSD / <Hari>, DD-MM-YYYY/`** (WIB `UTC+7`) **EXACTLY ONCE** — **NEVER** re-compress, downscale, or retry in a loop if that single Drive upload fails! If the 1-shot Drive upload fails, immediately write a small marker file **`[Send Chat]_<Name>.txt`** inside **`Hasil PSD / <Hari>, DD-MM-YYYY/`** noting `<Name>.psd` failed to upload to Drive and is delivered in chat. Always send **both `.zip` and `scratch/comparison_<slug>.png` directly in chat**!
-   - Always archive to **`Sudah Di Eksekusi`**: move finished source image + upload `COMPARE_<Type>_<slug>.png` in queue mode, OR in `AUTO MESIN` mode upload the 1-frame side-by-side `scratch/comparison_<slug>.png` as **`MESIN_<TextEffect|Desain|Mockup>_<slug>.png`** (NO `.txt`).
-   - For `Text Effect`, ALWAYS include clean `Presentation Labels` displaying **`"Editable Text Effect .psd"`**.
-   - All PSD layer and group names MUST be in **English**.
-   - Prefer fonts bundled in `fonts/` (`Montserrat`, `Orbitron`, `Caveat Brush`, `Faster One`, `Fruktur`, `Knewave`, `Leckerli One`, `Oi`, `Permanent Marker`, `Press Start 2P`, `Rubik Glitch`) on Linux containers so metrics match.
+   *(Automatically installs `fonts/` and fetches prebuilt `linux-latest` binary on Linux.)*
+2. **Never** run inline `python3 -c`, `bash -c`, `eval`, `cp`/`mv`, multi-line commands, or `&&`/`;` chaining. Write `.js` files first and use static helper scripts in `scripts/`.
+
+## 2. Skill Routing (Single Source of Truth)
+Read `aturan.md` and the single matching skill before coding. All design, geometry, and software-compatibility details live exclusively inside each skill file:
+- **Text Effect** -> Read `aturan.md` + `skill/text_effect.md`.
+- **Mockup** -> Read `aturan.md` + `skill/template_mockup.md`.
+- **Graphic Design / Layouting** -> Read `aturan.md` + `skill/graphic_design.md`.
+- **Other PSD Tasks** -> Read `aturan.md`.
+
+## 3. Global Hygiene & Delivery
+1. All PSD layer and group names MUST be in **English**; prefer bundled fonts in `fonts/` on Linux containers so metrics match.
+2. Use mandatory category prefixes & storefront thumbnail naming:
+   - `Text Effect_<Title>.psd` + `01_Text Effect_<Title>.png` + `Text Effect_<Title>.zip`
+   - `Mockup_<Title>.psd` + `01_Mockup_<Title>.png` + `Mockup_<Title>.zip`
+   - `Desain_<Title>.psd` + `01_Desain_<Title>.png` + `Desain_<Title>.zip`
+3. Pack using `python3 scripts/pack_output.py <Folder> --name "<Prefix_Title>"` (`File Asli/<EXACTLY 1 .psd>` compressed with `ZIP_DEFLATED` + `Thumbnail/01_<Name>.png`), and generate a 1-frame side-by-side comparison PNG via `python3 scripts/make_comparison.py --ref <ref_img> --result <Folder>/01_<Name>.png --out scratch/comparison_<slug>.png`. Clean temporary `scratch/` files before finishing and never emit external `displacement.psd`.
+4. **Autonomous Drive Workflow (`Psd Maker Gemini Web App`)**:
+   - Subfolders: `Text Effect`, `Mockup`, `Desain`, `Hasil PSD`, `Sudah Di Eksekusi`.
+   - FIFO queue (`createdTime ASC`) across `Text Effect`, `Mockup`, `Desain`; when all three are empty, run balanced **`AUTO MESIN`** (query ONLY newest `15–25` `MESIN_` files in `Sudah Di Eksekusi`, visually inspect `6–10` newest `MESIN_*.png`, apply Least-Used + Anti-Streak, generate `scratch/*_ref.png` first).
+   - **1-Shot Drive Upload + Chat Fallback**: Attempt uploading `.zip` to `Hasil PSD / <Hari>, DD-MM-YYYY/` (WIB `UTC+7`) **EXACTLY ONCE**. If that single attempt fails, **NEVER** retry-loop, re-compress, or downscale — write **`[Send Chat]_<Name>.txt`** inside that date folder instead. Always send **both `.zip` and `scratch/comparison_<slug>.png` directly in chat** with a brief `"Sudah beres."` reply.
+   - Archive to `Sudah Di Eksekusi` (no `.txt`): move source image + upload `COMPARE_<Type>_<slug>.png` in queue mode, or upload `MESIN_<Type>_<slug>.png` in `AUTO MESIN`.
