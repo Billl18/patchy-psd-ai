@@ -95,4 +95,11 @@ struct SmartFilterDescriptorEdit {
     const SmartObjectPlacement& placement, std::string_view placed_uuid,
     const SmartFilterStack* smart_filters = nullptr, const std::array<double, 4>* vector_bounds = nullptr);
 
+// Builds a companion legacy 'PlLd' ('plcL' v3) payload matching an authored 'SoLd' so
+// third-party PSD importers (including Affinity's "Import PSD smart objects where
+// possible") recognize newly authored embedded Smart Objects alongside 'SoLd'.
+[[nodiscard]] std::vector<std::uint8_t> author_placed_layer_plld_payload(
+    const SmartObjectPlacement& placement, const std::array<double, 4>* vector_bounds = nullptr,
+    const SmartObjectWarp* warp = nullptr);
+
 }  // namespace patchy::psd

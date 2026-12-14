@@ -1730,6 +1730,39 @@ void smart_object_authored_vector_sold_matches_photoshop_shape() {
   CHECK(placed_descriptor_shape(*retyped).type == 2);
 }
 
+void smart_object_authored_plld_round_trips_and_warps() {
+  patchy::SmartObjectPlacement placement;
+  placement.uuid = "d7325b2b-6e6d-c84c-8b6b-47eedeccb084";
+  placement.transform = {0.0, 0.0, 3840.0, 0.0, 3840.0, 2304.0, 0.0, 2304.0};
+  placement.width = 3840.0;
+  placement.height = 2304.0;
+  placement.resolution = 300.0;
+  placement.placed_type = 2;
+
+  const auto plld = patchy::psd::author_placed_layer_plld_payload(placement);
+  CHECK((plld.size() % 4U) == 0U);
+  const auto parsed = patchy::psd::parse_placed_layer_block("PlLd", plld);
+  CHECK(parsed.has_value());
+  CHECK(parsed->placement.uuid == placement.uuid);
+  CHECK(parsed->placement.transform == placement.transform);
+
+  patchy::SmartObjectWarp warp;
+  warp.style = "warpCustom";
+  warp.u_order = 4;
+  warp.v_order = 4;
+  warp.bounds_top = 0.0;
+  warp.bounds_left = 0.0;
+  warp.bounds_bottom = 2304.0;
+  warp.bounds_right = 3840.0;
+  warp.mesh_xs.assign(16, 120.0);
+  warp.mesh_ys.assign(16, 240.0);
+  const auto warped = patchy::psd::regenerate_placed_layer_payload("PlLd", plld, placement, &warp);
+  CHECK(warped.has_value());
+  CHECK((warped->size() % 4U) == 0U);
+  const auto reparsed = patchy::psd::parse_placed_layer_block("PlLd", *warped);
+  CHECK(reparsed.has_value() && reparsed->placement.uuid == placement.uuid);
+}
+
 // Place Linked authors a 'lnkE' element and a 'SoLE' layer block from scratch. Both
 // must come back from a save as written, a non-ASCII file name included, and a
 // second save must keep them.
@@ -2391,6 +2424,8 @@ std::vector<patchy::test::TestCase> smart_objects_warp_tests() {
        psd_smart_object_committed_psb_contents_round_trip},
       {"smart_object_authored_sold_matches_photoshop_shape",
        smart_object_authored_sold_matches_photoshop_shape},
+      {"smart_object_authored_plld_round_trips_and_warps",
+       smart_object_authored_plld_round_trips_and_warps},
       {"psd_unparsed_smart_object_locks_and_round_trips_if_available",
        psd_unparsed_smart_object_locks_and_round_trips_if_available},
       {"psb_linked_smart_objects_parse_lnke_if_available",

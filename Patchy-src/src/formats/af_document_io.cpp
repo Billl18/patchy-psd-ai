@@ -915,8 +915,10 @@ void attach_placed_smart_object(LayerBuildContext& ctx, Layer& layer,
   const auto placed_instance = generate_smart_object_uuid();
   set_layer_smart_object_metadata(layer, placement, placed_instance, "SoLd", "",
                                   kSmartObjectRasterStatusPatchy);
-  // The authored SoLd rides the normal preserve-unless-edited machinery on
-  // PSD save, exactly like a Patchy-converted smart object.
+  // The authored PlLd+SoLd pair rides the normal preserve-unless-edited machinery on
+  // PSD save, mirroring Photoshop 2026 so third-party importers detect Smart Objects.
+  layer.unknown_psd_blocks().push_back(
+      UnknownPsdBlock{"PlLd", psd::author_placed_layer_plld_payload(placement)});
   layer.unknown_psd_blocks().push_back(
       UnknownPsdBlock{"SoLd", psd::author_placed_layer_sold_payload(placement, placed_instance)});
 }

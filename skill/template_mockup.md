@@ -66,16 +66,20 @@ Pilih strategi paling tepat berdasarkan bukti topologi dari langkah #2:
 
 - **Tipe 1 — Kaku / Planar Rata** *(kartu, bingkai, poster, papan datar)*:
   - Gunakan `layer.transform({ quad })` yang persis mengikuti rusuk perspektif.
-- **Tipe 2 — Multi-Bidang Kaku / Sudut Patahan Tajam** *(box 2–3 sisi, buku terbuka bersudut, kemasan lipat keras)*:
-  - Pecah tepat di **garis rusuk/lipatan tajam** menggunakan `masterSO.duplicate()` (**berbagi `source uuid` yang sama**), masing-masing memakai `transform({ quad })` datar sesuai bidangnya!
-- **Tipe 3 — Lengkung Mulus / 1–2 Gelombang Makro** *(gelas, botol, kaleng, kemasan pouch cembung, kaos/kain dengan 1 lengkungan cembung atau 1 lipatan besar)*:
-  - Gunakan **1 Smart Object full permukaan** + **`4×4 Bezier Mesh Warp` Dinamis (16 titik kontrol)**:
-    1. Ukur 6+ titik tepi + sisi kiri/kanan (`TL, TM, TR`, `BL, BM, BR`, `L_1/3, L_2/3, R_1/3, R_2/3`) dengan **bleed keluar** di keempat sisi agar kurva tidak masuk ke dalam mask di $t = 0.2..0.8$.
-    2. Geser handle tengah tepi sebesar $\frac{4}{3}\,\vec{s}$ (karena titik tengah Bezier kubik adalah $0.75\times$ handle).
-    3. **WAJIB Bebaskan 4 Titik Kontrol Interior (`P_{1,1}, P_{2,1}, P_{1,2}, P_{2,2}`)**:
-       - Untuk **silinder/kerucut**: pakai `edgeInset = 0.06–0.10` agar *foreshortening* 3D terlihat alami.
-       - Untuk **kain / permukaan bergelombang asimetris**: **JANGAN** kunci `edgeInset = 1/3` bila peta relief menunjukkan lipatan atau cembung lokal! Geser 4 titik interior tersebut mengikuti posisi puncak terang (mendorong keluar/cembung) dan lembah gelap (menarik masuk/menyempit) yang terukur dari foto, sambil menjaga zona datar tetap proporsional netral.
-    4. Terapkan `so.warp({ points: normalizedPoints, uOrder: 4, vOrder: 4, normalized: true })`.
+- **Tipe 2 — Multi-Bidang Kaku / Sudut Patahan Tajam** *(kardus/box 2–3 sisi, buku hardcover+punggung, kemasan lipat keras)*:
+  - **WAJIB Mockup SEMUA Sisi yang Tampak Jelas!** Dilarang malas hanya menempel 1 sisi dan membiarkan sisi depan/samping/tutup atas lainnya polos kosong bila bidang tersebut jelas terlihat & bisa dimockup!
+  - Pilih metode paling alami untuk objeknya:
+    - **Metode A — Dipisah Per Sisi (Beda Desain Per Bidang)**: Untuk kardus pengiriman, kemasan box berlabel, atau buku yang butuh cover depan + punggung berbeda, buat Smart Object terpisah per sisi tampak (mis. **`[DOUBLE-CLICK] Edit Front Panel`**, **`[DOUBLE-CLICK] Edit Side Panel`**, **`[DOUBLE-CLICK] Edit Top Panel`**, seluruh controller `opacity: 0` ditaruh rapi di paling atas layer stack!), masing-masing berisi desain Nano Banana `"Mockup Here"` sesuai rasio sisi tersebut + `transform({ quad })` presisi di tiap bidang.
+    - **Metode B — Disatukan 1 Desain (`Linked Multi-Face`)**: Untuk box/kemasan yang seluruh sisinya memakai 1 pola atau desain wrap menyambung, pakai **1** `[DOUBLE-CLICK] Edit Mockup Here` di paling atas, lalu `masterSO.duplicate()` ke setiap bidang tampak tepat di garis lipatan rusuk + masker tepi pita/lakban/oklusi.
+- **Tipe 2B — Buku Hardcover / Softcover & Objek Berengsel Jilidan**:
+  - **DILARANG menempel stiker persegi kecil yang tampak "nanggung/mengambang" di tengah sampul!** Sampul harus terbentang penuh (*full-bleed* sampai tepi sampul dan **garis lekuk engsel/ceruk jilid**, bukan menyisakan bingkai polos aneh di sekelilingnya — kecuali memang desain frame emboss yang menyatu mulus ke tekstur kain).
+  - Pisahkan sampul depan & **punggung buku (`spine`)** tepat di cekungan engsel (*French groove*) memakai `Split Mesh` / dua bidang (`quad` sampul + `4×4` lengkung punggung), dan **wajib** ekstrak tekstur bahan linen/kanvas (`High-Pass` -> `Soft Light`/`Overlay`) + bayangan engsel & pantulan cahaya tepi sampul di atas desain agar desain tampak tercetak menyatu ke serat buku.
+- **Tipe 3 — Lengkung 1-Arah (Silinder/Kerucut) MAUPUN Lengkung Majemuk 2-Arah / Kubah (`Topi Baseball, Helm, Bantal, Botol, Gelas, Pouch`)**:
+  - **Analisis Geometri Kritis (Jangan Malas Pakai Warp Datar!)**: Sebelum menggambar warp, tanya diri sendiri: *"Ke mana saja permukaan ini melengkung dari kiri-kanan DAN dari atas-bawah? Adakah jahitan/lipatan tengah?"*
+    - **Silinder / Kerucut** *(botol, kaleng, mug)*: lengkung horizontal melengkung seragam + *foreshortening* kiri/kanan (`edgeInset = 0.06–0.10`), dan bila kamera dari atas/bawah semua garis horizontal ikut melengkung ($\cup$ atau $\cap$).
+    - **Kubah / Bola / Topi (`Compound 3D Dome + Center Seam`)**: mahkota topi **menyempit ke atas menuju kancing puncak** (*dome tapering* — titik kontrol atas lebih sempit dari bawah!) **DAN** melengkung mundur secara vertikal ke belakang **DAN** memiliki **jahitan/ridge vertikal tengah**! Jangan pernah menempel badge topi secara datar! Gunakan **`4×4 Bezier Warp` 2-sumbu penuh** (lengkungan X + tarikan taper ke atas + tekukan lembut di puncak tengah) **ATAU pecah menjadi `2-Zone Linked Split Mesh` (Panel Kiri & Kanan bertemu tepat di jahitan tengah topi)** sehingga desain bertekuk alami masuk ke ceruk jahitan tengah, lalu tutup dengan bayangan jahitan & tekstur *twill* kain di atasnya!
+  - Untuk **kain / permukaan bergelombang asimetris**: **JANGAN** kunci `edgeInset = 1/3` bila peta relief menunjukkan lipatan atau cembung lokal! Geser 4 titik interior (`P_{1,1}, P_{2,1}, P_{1,2}, P_{2,2}`) mengikuti posisi puncak terang (mendorong keluar/cembung) dan lembah gelap (menarik masuk/menyempit) yang terukur dari foto, sambil menjaga zona datar tetap proporsional netral.
+  - Terapkan `so.warp({ points: normalizedPoints, uOrder: 4, vOrder: 4, normalized: true })`.
 - **Tipe 4 — Gelombang Berulang ($\ge 2$ bukit-lembah) / Campuran Zona Rata + Zona Terlipat Tajam** *(banner berkibar beberapa gelombang, selimut berlipat, tirai, kaos yang dadanya datar tetapi bagian bawah/samping berkerut jelas)*:
   - Gunakan **Linked Multi-Zone Warp (`Split Mesh`)**:
     1. Buat **1 sumber Smart Object full objek** (`masterSO`), lalu gunakan `masterSO.duplicate()` menjadi **`2–4` zona bersebelahan** yang dipotong tepat mengikuti garis belok/puncak/lembah utama pada peta relief foto! *(Karena memakai `source uuid` yang sama, user tetap cukup double-click **1** Smart Object untuk memperbarui seluruh zona serentak!)*
@@ -89,8 +93,8 @@ Pilih strategi paling tepat berdasarkan bukti topologi dari langkah #2:
 - **Layer Desain Ter-Warp di Bawah Shading/Highlight (`masterSO.duplicate()`)**:
   - Semua layer desain yang benar-benar tampil & di-warp (`quad` / `4×4` Bezier / Multi-Zone Split Mesh) wajib dibuat memakai **`masterSO.duplicate()`** (berbagi `source uuid` yang sama!) dan ditempatkan **di bawah** lapisan `Shading (Multiply)` & `Highlights (Screen/Soft Light)` (mis. di dalam group `Mockup Design (Warped)`), lalu dipotong siluet + penghalang depan dengan **Layer Mask presisi** (anti-aliased, bersih dari halo).
   - Dengan susunan ini: user cukup double-click **`[DOUBLE-CLICK] Edit Mockup Here`** di paling atas -> ganti 1 layer desain di dalamnya -> `Ctrl+S`, maka seluruh zona ter-warp di bawah otomatis ikut berubah sementara pencahayaan & lipatan tetap menempel di atas desain!
-- **Shading & Tekstur Material Asli**:
-  - Ekstrak informasi cahaya-bayangan permukaan foto sumber: untuk permukaan terang/putih gunakan lapisan `multiply` (`~85%–95%`) + *subtle highlight* (`screen`/`soft-light`) tepat **di atas** group `Mockup Design (Warped)` (dan di bawah controller #1 `[DOUBLE-CLICK] Edit Mockup Here`); untuk permukaan gelap/mengilap jaga pantulan *specular highlight* agar setiap lekukan bayangan lipatan tetap terlihat menempel di atas desain.
+- **Shading, Jahitan, & Tekstur Material Asli**:
+  - Ekstrak informasi cahaya-bayangan **DAN micro-tekstur permukaan** foto sumber (`High-Pass` tekstur linen/kanvas/twill/kardus -> `Soft Light` `~35–60%`, ditambah `Multiply` `~85–95%` untuk bayangan lipatan/ceruk jahitan tengah topi/engsel jilidan buku, ditambah `Screen`/`Soft Light` untuk pantulan cahaya pinggir & lipatan). Ini wajib agar objek bertekstur seperti **buku linen, topi kain, maupun kardus kraft** terlihat *tercetak menyatu ke serat bahannya*, bukan stiker plastik datar!
 
 ---
 

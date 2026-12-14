@@ -2450,6 +2450,178 @@ std::vector<std::uint8_t> serialize_linked_layer_block(const SmartObjectLinkBloc
   return payload;
 }
 
+namespace {
+
+void set_warp_bounds_in_object(DescriptorObject& bounds, double top, double left, double bottom, double right) {
+  const auto set_bound = [&bounds](const char* bound_key, double bound_value) {
+    if (auto* value = const_cast<DescriptorValue*>(descriptor_value(bounds, bound_key));
+        value != nullptr && value->type == DescriptorValue::Type::Double) {
+      value->double_value = bound_value;
+    }
+  };
+  set_bound("Top ", top);
+  set_bound("Left", left);
+  set_bound("Btom", bottom);
+  set_bound("Rght", right);
+}
+
+void patch_warp_descriptor_object(DescriptorObject& warp_object, const SmartObjectPlacement& placement,
+                                  const SmartObjectWarp* warp, bool vector_contents) {
+  if (warp != nullptr) {
+    if (auto* style = const_cast<DescriptorValue*>(descriptor_value(warp_object, "warpStyle"));
+        style != nullptr && style->type == DescriptorValue::Type::Enum) {
+      style->enum_value = warp->style;
+    }
+    const auto set_number = [&warp_object](const char* number_key, double number_value) {
+      if (auto* value = const_cast<DescriptorValue*>(descriptor_value(warp_object, number_key));
+          value != nullptr && value->type == DescriptorValue::Type::Double) {
+        value->double_value = number_value;
+      }
+    };
+    set_number("warpValue", warp->value);
+    set_number("warpPerspective", warp->perspective);
+    set_number("warpPerspectiveOther", warp->perspective_other);
+    if (auto* rotate = const_cast<DescriptorValue*>(descriptor_value(warp_object, "warpRotate"));
+        rotate != nullptr && rotate->type == DescriptorValue::Type::Enum) {
+      rotate->enum_value = warp->rotate;
+    }
+    if (auto* bounds = const_cast<DescriptorObject*>(descriptor_object(warp_object, "bounds")); bounds != nullptr) {
+      set_warp_bounds_in_object(*bounds, warp->bounds_top, warp->bounds_left, warp->bounds_bottom, warp->bounds_right);
+    }
+    const auto set_order = [&warp_object](const char* order_key, int order_value) {
+      if (auto* value = const_cast<DescriptorValue*>(descriptor_value(warp_object, order_key));
+          value != nullptr && value->type == DescriptorValue::Type::Integer) {
+        value->integer_value = order_value;
+      }
+    };
+    if (!warp->mesh_generated) {
+      set_order("uOrder", warp->u_order);
+      set_order("vOrder", warp->v_order);
+    }
+    if (!warp->mesh_xs.empty() && !warp->mesh_generated) {
+      auto* envelope = const_cast<DescriptorObject*>(descriptor_object(warp_object, "customEnvelopeWarp"));
+      if (envelope == nullptr) {
+        DescriptorValue envelope_value;
+        envelope_value.type = DescriptorValue::Type::Object;
+        envelope_value.object_value = std::make_shared<DescriptorObject>();
+        envelope_value.object_value->class_id = "customEnvelopeWarp";
+        envelope_value.object_value->class_id_long_form = true;
+        DescriptorValue points_value;
+        points_value.type = DescriptorValue::Type::ObjectArray;
+        points_value.object_value = std::make_shared<DescriptorObject>();
+        points_value.object_value->class_id = "rationalPoint";
+        points_value.object_value->class_id_long_form = true;
+        DescriptorValue horizontal;
+        horizontal.type = DescriptorValue::Type::UnitFloatArray;
+        horizontal.unit = "#Pxl";
+        DescriptorValue vertical = horizontal;
+        points_value.object_value->key_order.push_back({"Hrzn", false});
+        points_value.object_value->values.emplace("Hrzn", std::move(horizontal));
+        points_value.object_value->key_order.push_back({"Vrtc", false});
+        points_value.object_value->values.emplace("Vrtc", std::move(vertical));
+        envelope_value.object_value->key_order.push_back({"meshPoints", true});
+        envelope_value.object_value->values.emplace("meshPoints", std::move(points_value));
+        warp_object.key_order.push_back({"customEnvelopeWarp", true});
+        warp_object.values.emplace("customEnvelopeWarp", std::move(envelope_value));
+        envelope = const_cast<DescriptorObject*>(descriptor_object(warp_object, "customEnvelopeWarp"));
+      }
+      if (auto* points = const_cast<DescriptorValue*>(descriptor_value(*envelope, "meshPoints"));
+          points != nullptr && points->type == DescriptorValue::Type::ObjectArray &&
+          points->object_value != nullptr) {
+        points->integer_value = static_cast<std::int32_t>(warp->mesh_xs.size());
+        if (auto* horizontal = const_cast<DescriptorValue*>(descriptor_value(*points->object_value, "Hrzn"));
+            horizontal != nullptr && horizontal->type == DescriptorValue::Type::UnitFloatArray) {
+          horizontal->unit_floats = warp->mesh_xs;
+        }
+        if (auto* vertical = const_cast<DescriptorValue*>(descriptor_value(*points->object_value, "Vrtc"));
+            vertical != nullptr && vertical->type == DescriptorValue::Type::UnitFloatArray) {
+          vertical->unit_floats = warp->mesh_ys;
+        }
+      }
+    }
+    return;
+  }
+  const auto* style = descriptor_value(warp_object, "warpStyle");
+  const bool warp_none =
+      style != nullptr && style->type == DescriptorValue::Type::Enum && style->enum_value == "warpNone";
+  if (warp_none && !vector_contents) {
+    if (auto* bounds = const_cast<DescriptorObject*>(descriptor_object(warp_object, "bounds")); bounds != nullptr) {
+      set_warp_bounds_in_object(*bounds, 0.0, 0.0, placement.height, placement.width);
+    }
+  }
+}
+
+DescriptorValue make_warp_descriptor_value(const SmartObjectPlacement& placement,
+                                           const std::array<double, 4>* vector_bounds,
+                                           const SmartObjectWarp* warp) {
+  const auto number = [](double value) {
+    DescriptorValue result;
+    result.type = DescriptorValue::Type::Double;
+    result.double_value = value;
+    return result;
+  };
+  const auto integer = [](std::int32_t value) {
+    DescriptorValue result;
+    result.type = DescriptorValue::Type::Integer;
+    result.integer_value = value;
+    return result;
+  };
+  const auto make_object = [](std::string class_id, bool class_long_form) {
+    DescriptorValue result;
+    result.type = DescriptorValue::Type::Object;
+    result.object_value = std::make_shared<DescriptorObject>();
+    result.object_value->class_id = std::move(class_id);
+    result.object_value->class_id_long_form = class_long_form;
+    return result;
+  };
+  const auto make_enum = [](std::string enum_type, bool type_long_form, std::string enum_value,
+                            bool value_long_form) {
+    DescriptorValue result;
+    result.type = DescriptorValue::Type::Enum;
+    result.enum_type = std::move(enum_type);
+    result.enum_type_long_form = type_long_form;
+    result.enum_value = std::move(enum_value);
+    result.enum_value_long_form = value_long_form;
+    return result;
+  };
+  const auto add = [](DescriptorObject& object, std::string key, bool long_form, DescriptorValue value) {
+    object.key_order.push_back(DescriptorObject::KeyEntry{key, long_form});
+    object.values.emplace(std::move(key), std::move(value));
+  };
+
+  auto warp_value = make_object("warp", true);
+  add(*warp_value.object_value, "warpStyle", true, make_enum("warpStyle", true, "warpNone", true));
+  add(*warp_value.object_value, "warpValue", true, number(0.0));
+  add(*warp_value.object_value, "warpPerspective", true, number(0.0));
+  add(*warp_value.object_value, "warpPerspectiveOther", true, number(0.0));
+  add(*warp_value.object_value, "warpRotate", true, make_enum("Ornt", false, "Hrzn", false));
+  const bool vector_contents = placement.placed_type == 1;
+  std::array<double, 4> bounds_rect{0.0, 0.0, placement.width, placement.height};
+  if (vector_contents) {
+    if (vector_bounds != nullptr) {
+      bounds_rect = *vector_bounds;
+    } else {
+      const auto& quad = placement.transform;
+      bounds_rect = {std::min({quad[0], quad[2], quad[4], quad[6]}), std::min({quad[1], quad[3], quad[5], quad[7]}),
+                     std::max({quad[0], quad[2], quad[4], quad[6]}), std::max({quad[1], quad[3], quad[5], quad[7]})};
+    }
+  }
+  auto warp_bounds = make_object("classFloatRect", true);
+  add(*warp_bounds.object_value, "Top ", false, number(bounds_rect[1]));
+  add(*warp_bounds.object_value, "Left", false, number(bounds_rect[0]));
+  add(*warp_bounds.object_value, "Btom", false, number(bounds_rect[3]));
+  add(*warp_bounds.object_value, "Rght", false, number(bounds_rect[2]));
+  add(*warp_value.object_value, "bounds", true, std::move(warp_bounds));
+  add(*warp_value.object_value, "uOrder", true, integer(4));
+  add(*warp_value.object_value, "vOrder", true, integer(4));
+  if (warp != nullptr) {
+    patch_warp_descriptor_object(*warp_value.object_value, placement, warp, vector_contents);
+  }
+  return warp_value;
+}
+
+}  // namespace
+
 std::optional<std::vector<std::uint8_t>> regenerate_placed_layer_payload(
     std::string_view key, std::span<const std::uint8_t> original_payload, const SmartObjectPlacement& placement,
     const SmartObjectWarp* warp, std::string_view placed_uuid,
@@ -2518,122 +2690,10 @@ std::optional<std::vector<std::uint8_t>> regenerate_placed_layer_payload(
           type != nullptr && type->type == DescriptorValue::Type::Integer) {
         type->integer_value = placement.placed_type;
       }
-      const auto set_warp_bounds = [](DescriptorObject& bounds, double top, double left, double bottom,
-                                      double right) {
-        const auto set_bound = [&bounds](const char* bound_key, double bound_value) {
-          if (auto* value = const_cast<DescriptorValue*>(descriptor_value(bounds, bound_key));
-              value != nullptr && value->type == DescriptorValue::Type::Double) {
-            value->double_value = bound_value;
-          }
-        };
-        set_bound("Top ", top);
-        set_bound("Left", left);
-        set_bound("Btom", bottom);
-        set_bound("Rght", right);
-      };
       if (auto* warp_object = const_cast<DescriptorObject*>(descriptor_object(descriptor, "warp"));
           warp_object != nullptr) {
-        if (warp != nullptr) {
-          // Patch the whole warp from the layer's metadata (the warp tool / warp-aware
-          // rescales own these values).
-          if (auto* style = const_cast<DescriptorValue*>(descriptor_value(*warp_object, "warpStyle"));
-              style != nullptr && style->type == DescriptorValue::Type::Enum) {
-            style->enum_value = warp->style;
-          }
-          const auto set_number = [warp_object](const char* number_key, double number_value) {
-            if (auto* value = const_cast<DescriptorValue*>(descriptor_value(*warp_object, number_key));
-                value != nullptr && value->type == DescriptorValue::Type::Double) {
-              value->double_value = number_value;
-            }
-          };
-          set_number("warpValue", warp->value);
-          set_number("warpPerspective", warp->perspective);
-          set_number("warpPerspectiveOther", warp->perspective_other);
-          if (auto* rotate = const_cast<DescriptorValue*>(descriptor_value(*warp_object, "warpRotate"));
-              rotate != nullptr && rotate->type == DescriptorValue::Type::Enum) {
-            rotate->enum_value = warp->rotate;
-          }
-          if (auto* bounds = const_cast<DescriptorObject*>(descriptor_object(*warp_object, "bounds"));
-              bounds != nullptr) {
-            set_warp_bounds(*bounds, warp->bounds_top, warp->bounds_left, warp->bounds_bottom,
-                            warp->bounds_right);
-          }
-          const auto set_order = [warp_object](const char* order_key, int order_value) {
-            if (auto* value = const_cast<DescriptorValue*>(descriptor_value(*warp_object, order_key));
-                value != nullptr && value->type == DescriptorValue::Type::Integer) {
-              value->integer_value = order_value;
-            }
-          };
-          // A generated mesh exists for rendering only: a style-only SoLd keeps its
-          // own orders and stays without customEnvelopeWarp (Photoshop re-derives
-          // the bake from the style, and injecting meshPoints it never wrote could
-          // change how PS interprets the file).
-          if (!warp->mesh_generated) {
-            set_order("uOrder", warp->u_order);
-            set_order("vOrder", warp->v_order);
-          }
-          if (!warp->mesh_xs.empty() && !warp->mesh_generated) {
-            auto* envelope = const_cast<DescriptorObject*>(descriptor_object(*warp_object, "customEnvelopeWarp"));
-            if (envelope == nullptr) {
-              // Freshly warped in Patchy: insert the envelope after vOrder (PS's order).
-              DescriptorValue envelope_value;
-              envelope_value.type = DescriptorValue::Type::Object;
-              envelope_value.object_value = std::make_shared<DescriptorObject>();
-              envelope_value.object_value->class_id = "customEnvelopeWarp";
-              envelope_value.object_value->class_id_long_form = true;
-              DescriptorValue points_value;
-              points_value.type = DescriptorValue::Type::ObjectArray;
-              points_value.object_value = std::make_shared<DescriptorObject>();
-              points_value.object_value->class_id = "rationalPoint";
-              points_value.object_value->class_id_long_form = true;
-              DescriptorValue horizontal;
-              horizontal.type = DescriptorValue::Type::UnitFloatArray;
-              horizontal.unit = "#Pxl";
-              DescriptorValue vertical = horizontal;
-              points_value.object_value->key_order.push_back({"Hrzn", false});
-              points_value.object_value->values.emplace("Hrzn", std::move(horizontal));
-              points_value.object_value->key_order.push_back({"Vrtc", false});
-              points_value.object_value->values.emplace("Vrtc", std::move(vertical));
-              envelope_value.object_value->key_order.push_back({"meshPoints", true});
-              envelope_value.object_value->values.emplace("meshPoints", std::move(points_value));
-              warp_object->key_order.push_back({"customEnvelopeWarp", true});
-              warp_object->values.emplace("customEnvelopeWarp", std::move(envelope_value));
-              envelope = const_cast<DescriptorObject*>(descriptor_object(*warp_object, "customEnvelopeWarp"));
-            }
-            if (auto* points = const_cast<DescriptorValue*>(descriptor_value(*envelope, "meshPoints"));
-                points != nullptr && points->type == DescriptorValue::Type::ObjectArray &&
-                points->object_value != nullptr) {
-              points->integer_value = static_cast<std::int32_t>(warp->mesh_xs.size());
-              if (auto* horizontal =
-                      const_cast<DescriptorValue*>(descriptor_value(*points->object_value, "Hrzn"));
-                  horizontal != nullptr && horizontal->type == DescriptorValue::Type::UnitFloatArray) {
-                horizontal->unit_floats = warp->mesh_xs;
-              }
-              if (auto* vertical =
-                      const_cast<DescriptorValue*>(descriptor_value(*points->object_value, "Vrtc"));
-                  vertical != nullptr && vertical->type == DescriptorValue::Type::UnitFloatArray) {
-                vertical->unit_floats = warp->mesh_ys;
-              }
-            }
-          }
-        } else {
-          // Unwarped placements keep their warp bounds as the CONTENT rect
-          // (0,0,height,width): the E5 captures show Photoshop rewriting them to the
-          // new content size on replace, never to document coordinates. Vector
-          // contents (Type 1: SVG) are the exception: their bounds are the artwork's
-          // unscaled placement rectangle in document space, which Photoshop leaves
-          // alone through scale, rotate, and relink (September 2026 captures).
-          const auto* style = descriptor_value(*warp_object, "warpStyle");
-          const bool warp_none = style != nullptr && style->type == DescriptorValue::Type::Enum &&
-                                 style->enum_value == "warpNone";
-          const bool vector_contents = static_cast<int>(descriptor_number(descriptor, "Type", 2.0)) == 1;
-          if (warp_none && !vector_contents) {
-            if (auto* bounds = const_cast<DescriptorObject*>(descriptor_object(*warp_object, "bounds"));
-                bounds != nullptr) {
-              set_warp_bounds(*bounds, 0.0, 0.0, placement.height, placement.width);
-            }
-          }
-        }
+        const bool vector_contents = static_cast<int>(descriptor_number(descriptor, "Type", 2.0)) == 1;
+        patch_warp_descriptor_object(*warp_object, placement, warp, vector_contents);
       }
       if (!apply_smart_filter_descriptor_edit(descriptor, smart_filter_edit)) {
         return std::nullopt;
@@ -2682,8 +2742,30 @@ std::optional<std::vector<std::uint8_t>> regenerate_placed_layer_payload(
       for (const auto value : placement.transform) {
         write_f64(writer, value);
       }
-      writer.write_bytes(std::span<const std::uint8_t>(original_payload.data() + tail_start,
-                                                       original_payload.size() - tail_start));
+      bool patched_tail = false;
+      if (warp != nullptr && reader.remaining() >= 4U) {
+        try {
+          const auto desc_version = reader.read_u32();
+          if (desc_version == 16U) {
+            auto warp_descriptor = read_descriptor(reader);
+            if (warp_descriptor.class_id == "warp") {
+              patch_warp_descriptor_object(warp_descriptor, placement, warp, placed_type == 1U);
+              writer.write_u32(desc_version);
+              write_descriptor(writer, warp_descriptor);
+              while ((writer.bytes().size() % 4U) != 0U) {
+                writer.write_u8(0);
+              }
+              patched_tail = true;
+            }
+          }
+        } catch (const std::exception&) {
+          patched_tail = false;
+        }
+      }
+      if (!patched_tail) {
+        writer.write_bytes(std::span<const std::uint8_t>(original_payload.data() + tail_start,
+                                                         original_payload.size() - tail_start));
+      }
       return writer.bytes();
     }
   } catch (const std::exception&) {
@@ -2770,35 +2852,8 @@ std::vector<std::uint8_t> author_placed_layer_sold_payload(const SmartObjectPlac
   add(root, "Type", false, integer(placement.placed_type));
   add(root, "Trnf", false, quad_list());
   add(root, "nonAffineTransform", true, quad_list());
-  auto warp = make_object("warp", true);
-  add(*warp.object_value, "warpStyle", true, make_enum("warpStyle", true, "warpNone", true));
-  add(*warp.object_value, "warpValue", true, number(0.0));
-  add(*warp.object_value, "warpPerspective", true, number(0.0));
-  add(*warp.object_value, "warpPerspectiveOther", true, number(0.0));
-  add(*warp.object_value, "warpRotate", true, make_enum("Ornt", false, "Hrzn", false));
-  // Raster contents: the content rectangle. Vector contents (Type 1): Photoshop stores
-  // the artwork's unscaled placement rectangle in DOCUMENT space and never rewrites it
-  // (September 2026 linked/embedded SVG captures, docs/smart-objects.md).
+  add(root, "warp", true, make_warp_descriptor_value(placement, vector_bounds, nullptr));
   const bool vector_contents = placement.placed_type == 1;
-  std::array<double, 4> bounds_rect{0.0, 0.0, placement.width, placement.height};  // left, top, right, bottom
-  if (vector_contents) {
-    if (vector_bounds != nullptr) {
-      bounds_rect = *vector_bounds;
-    } else {
-      const auto& quad = placement.transform;
-      bounds_rect = {std::min({quad[0], quad[2], quad[4], quad[6]}), std::min({quad[1], quad[3], quad[5], quad[7]}),
-                     std::max({quad[0], quad[2], quad[4], quad[6]}), std::max({quad[1], quad[3], quad[5], quad[7]})};
-    }
-  }
-  auto warp_bounds = make_object("classFloatRect", true);
-  add(*warp_bounds.object_value, "Top ", false, number(bounds_rect[1]));
-  add(*warp_bounds.object_value, "Left", false, number(bounds_rect[0]));
-  add(*warp_bounds.object_value, "Btom", false, number(bounds_rect[3]));
-  add(*warp_bounds.object_value, "Rght", false, number(bounds_rect[2]));
-  add(*warp.object_value, "bounds", true, std::move(warp_bounds));
-  add(*warp.object_value, "uOrder", true, integer(4));
-  add(*warp.object_value, "vOrder", true, integer(4));
-  add(root, "warp", true, std::move(warp));
   auto size = make_object("Pnt ", false);
   add(*size.object_value, "Wdth", false, number(placement.width));
   add(*size.object_value, "Hght", false, number(placement.height));
@@ -2835,6 +2890,31 @@ std::vector<std::uint8_t> author_placed_layer_sold_payload(const SmartObjectPlac
   writer.write_u32(4);   // SoLd version
   writer.write_u32(16);  // descriptor version
   write_descriptor(writer, root);
+  while ((writer.bytes().size() % 4U) != 0U) {
+    writer.write_u8(0);
+  }
+  return writer.bytes();
+}
+
+std::vector<std::uint8_t> author_placed_layer_plld_payload(const SmartObjectPlacement& placement,
+                                                           const std::array<double, 4>* vector_bounds,
+                                                           const SmartObjectWarp* warp) {
+  BigEndianWriter writer;
+  for (const char ch : {'p', 'l', 'c', 'L'}) {
+    writer.write_u8(static_cast<std::uint8_t>(ch));
+  }
+  writer.write_u32(3);
+  write_pascal_string(writer, placement.uuid);
+  writer.write_u32(1);
+  writer.write_u32(1);
+  writer.write_u32(static_cast<std::uint32_t>(placement.anti_alias));
+  writer.write_u32(static_cast<std::uint32_t>(placement.placed_type));
+  for (const auto value : placement.transform) {
+    write_f64(writer, value);
+  }
+  const auto warp_value = make_warp_descriptor_value(placement, vector_bounds, warp);
+  writer.write_u32(16);
+  write_descriptor(writer, *warp_value.object_value);
   while ((writer.bytes().size() % 4U) != 0U) {
     writer.write_u8(0);
   }

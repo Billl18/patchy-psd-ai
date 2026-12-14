@@ -1600,8 +1600,10 @@ bool MainWindow::convert_layers_to_smart_object(const std::vector<LayerId>& sele
   const auto placed_instance = generate_smart_object_uuid();
   set_layer_smart_object_metadata(replacement, placement, placed_instance, "SoLd", "",
                                   kSmartObjectRasterStatusPatchy);
-  // The authored SoLd rides the normal preserve-unless-edited machinery; later
-  // moves/transforms patch it in place like a Photoshop-authored one.
+  // The authored PlLd+SoLd pair rides the normal preserve-unless-edited machinery;
+  // writing both mirrors Photoshop 2026 and lets Affinity import Smart Objects.
+  replacement.unknown_psd_blocks().push_back(
+      UnknownPsdBlock{"PlLd", psd::author_placed_layer_plld_payload(placement)});
   replacement.unknown_psd_blocks().push_back(
       UnknownPsdBlock{"SoLd", psd::author_placed_layer_sold_payload(placement, placed_instance)});
   (*target_location->siblings)[target_location->index] = std::move(replacement);
@@ -2079,6 +2081,10 @@ std::optional<LayerId> MainWindow::place_file_as_smart_object(DocumentSession& t
   // Vector contents record the unscaled placement rectangle (Photoshop's warp bounds).
   const std::array<double, 4> vector_bounds{default_left, default_top, default_left + default_width,
                                             default_top + default_height};
+  if (!options.linked) {
+    placed_layer.unknown_psd_blocks().push_back(UnknownPsdBlock{
+        "PlLd", psd::author_placed_layer_plld_payload(placement, vector_contents ? &vector_bounds : nullptr)});
+  }
   placed_layer.unknown_psd_blocks().push_back(
       UnknownPsdBlock{block_key, psd::author_placed_layer_sold_payload(placement, placed_instance, nullptr,
                                                                        vector_contents ? &vector_bounds : nullptr)});
