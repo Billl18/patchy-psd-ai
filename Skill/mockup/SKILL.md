@@ -59,4 +59,5 @@ Susunan dari atas ke bawah (nama Bahasa Inggris direkomendasikan):
    python3 scripts/verify_mockup_coverage.py --bg <foto_sumber> --render scratch/grid_preview.png --out scratch/qa_coverage.png
    ```
 2. Periksa `scratch/qa_coverage.png` dengan `read_file`: pastikan area cyan & tepi magenta menutup **100% permukaan cetak** tanpa celah border/lengan terpotong, bebas dari objek penghalang depan, dan kurva grid mengalir sesuai relief lipatan.
+3. Simpan `scratch/qa_coverage.png` untuk dipakai sebagai sisi kiri (`--ref scratch/qa_coverage.png`) saat membuat gambar perbandingan `make_comparison.py` melawan hasil akhir mockup.
 3. Setelah lolos, ganti isi Smart Object (`scratch/so_design.psd`, disarankan 1 layer bersih agar mudah diganti pengguna) dengan gambar artwork/placeholder sesuai arahan prompt user, pastikan controller tetap di baris #1 paling atas, bersihkan file uji `scratch/`, dan render preview final `.png`.
