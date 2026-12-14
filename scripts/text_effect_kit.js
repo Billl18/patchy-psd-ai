@@ -840,6 +840,130 @@ var TEKit = (function () {
     return grp;
   }
 
+  /**
+   * Two-Tier Stepped 3D Extrusion (`15pt + 3D` stacked over `(15pt + Expanded Stroke) + Deeper 3D`).
+   * Builds Tier 2 (outer expanded silhouette extruded deeper with `perSliceStroke: true`) behind
+   * Tier 1 (inner letter 3D depth) so stepped wooden/comic/badge 3D effects stay bold & chunky.
+   */
+  function addTieredExtrusion(doc, masterSO, opts) {
+    opts = opts || {};
+    var linkId = opts.linkGroup || 1;
+    var t1 = opts.tier1 || opts.inner || {};
+    var t2 = opts.tier2 || opts.outer || {};
+
+    var baseDx = t2.dx !== undefined ? t2.dx : (opts.outerDx !== undefined ? opts.outerDx : 0);
+    var baseDy = t2.dy !== undefined ? t2.dy : (opts.outerDy !== undefined ? opts.outerDy : Math.round(doc.height * 0.068));
+    var innerDx = t1.dx !== undefined ? t1.dx : (opts.innerDx !== undefined ? opts.innerDx : Math.round(baseDx * 0.42));
+    var innerDy = t1.dy !== undefined ? t1.dy : (opts.innerDy !== undefined ? opts.innerDy : Math.round(baseDy * 0.36));
+
+    var outerStroke = t2.strokeSize !== undefined
+      ? t2.strokeSize
+      : (opts.outerStrokeSize !== undefined ? opts.outerStrokeSize : Math.max(12, Math.round(doc.height * 0.036)));
+    var outerFront = t2.frontColor || opts.outerFrontColor || "#6B381B";
+    var outerBack = t2.backColor || opts.outerBackColor || "#2A1207";
+
+    var outerRes = addShadedExtrusion(doc, masterSO, {
+      groupName: t2.groupName || opts.outerGroupName || "Tier 2 - Expanded 3D Base",
+      linkGroup: linkId,
+      steps: _clamp(Math.round(t2.steps || 26), 6, 36),
+      startDx: t2.startDx || 0,
+      startDy: t2.startDy || 0,
+      dx: baseDx,
+      dy: baseDy,
+      strokeSize: outerStroke,
+      strokeColor: t2.strokeColor || outerFront,
+      perSliceStroke: true,
+      perSliceStrokeGradient: t2.perSliceStrokeGradient !== false,
+      frontColor: outerFront,
+      backColor: outerBack,
+      bevel: t2.bevel || opts.outerBevel,
+      gradientOverlay: t2.gradientOverlay,
+      stops: t2.stops,
+      angle: t2.angle,
+      stickerSize: t2.stickerSize !== undefined ? t2.stickerSize : (opts.stickerSize || 0),
+      stickerColor: t2.stickerColor || opts.stickerColor,
+      dropShadow: t2.dropShadow || t2.dropShadows || t2.shadows || opts.dropShadow || opts.dropShadows || opts.shadows
+    });
+
+    var innerRes = null;
+    if (opts.includeInner !== false && (Math.abs(innerDx) >= 1 || Math.abs(innerDy) >= 1)) {
+      var innerFront = t1.frontColor || opts.innerFrontColor || "#B97D4B";
+      var innerBack = t1.backColor || opts.innerBackColor || "#7C4823";
+      innerRes = addShadedExtrusion(doc, masterSO, {
+        groupName: t1.groupName || opts.innerGroupName || "Tier 1 - Inner 3D Depth",
+        linkGroup: linkId,
+        steps: _clamp(Math.round(t1.steps || 14), 4, 24),
+        startDx: t1.startDx || 0,
+        startDy: t1.startDy || 0,
+        dx: innerDx,
+        dy: innerDy,
+        strokeSize: t1.strokeSize || 0,
+        perSliceStroke: !!(t1.strokeSize > 0),
+        perSliceStrokeGradient: true,
+        frontColor: innerFront,
+        backColor: innerBack,
+        bevel: t1.bevel,
+        gradientOverlay: t1.gradientOverlay,
+        stops: t1.stops,
+        angle: t1.angle
+      });
+    }
+
+    return { outer: outerRes, inner: innerRes };
+  }
+
+  /**
+   * 100% Live-Editable Surface Grain / Striation Overlay strictly bounded to `masterSO` alpha.
+   * Presets: "wood" | "brushed" | "stone" (or pass custom `stops`).
+   */
+  function addFaceTexturePass(doc, masterSO, opts) {
+    opts = opts || {};
+    var preset = opts.preset || "wood";
+    var cA = opts.colorA || (preset === "brushed" ? "#E2E8F0" : (preset === "stone" ? "#64748B" : "#E8BE91"));
+    var cB = opts.colorB || (preset === "brushed" ? "#475569" : (preset === "stone" ? "#1E293B" : "#9E6334"));
+    var stops = Array.isArray(opts.stops) && opts.stops.length >= 2 ? opts.stops : [
+      { position: 0.00, color: cA },
+      { position: 0.09, color: cB },
+      { position: 0.17, color: cA },
+      { position: 0.24, color: _lerpHex(cA, cB, 0.72) },
+      { position: 0.34, color: cA },
+      { position: 0.43, color: cB },
+      { position: 0.52, color: _lerpHex(cA, cB, 0.35) },
+      { position: 0.61, color: cB },
+      { position: 0.71, color: cA },
+      { position: 0.80, color: _lerpHex(cA, cB, 0.82) },
+      { position: 0.90, color: cA },
+      { position: 1.00, color: cB }
+    ];
+    var defaultAngle = preset === "wood" ? 4 : (preset === "brushed" ? 0 : 32);
+
+    var style = {
+      gradientOverlays: [{
+        enabled: true,
+        blendMode: "normal",
+        opacity: 100,
+        gradient: _makeGradientSpec(stops, {
+          angle: opts.angle !== undefined ? opts.angle : defaultAngle,
+          scale: opts.scale !== undefined ? opts.scale : (preset === "wood" ? 0.42 : 0.30)
+        })
+      }]
+    };
+    if (opts.satin) {
+      style.satins = Array.isArray(opts.satin) ? opts.satin : [opts.satin];
+    }
+
+    return addStyledPass(doc, masterSO, {
+      name: opts.name || "Surface Material Grain",
+      dx: opts.dx || 0,
+      dy: opts.dy || 0,
+      fillOpacity: 100,
+      opacity: opts.opacity !== undefined ? opts.opacity : 34,
+      blendMode: opts.blendMode || "soft-light",
+      linkGroup: opts.linkGroup || 1,
+      layerStyle: style
+    });
+  }
+
   return {
     createSourceSO: createSourceSO,
     placeMasterSO: placeMasterSO,
@@ -851,8 +975,10 @@ var TEKit = (function () {
     addDropShadow: addDropShadow,
     addStickerContour: addStickerContour,
     addShadedExtrusion: addShadedExtrusion,
+    addTieredExtrusion: addTieredExtrusion,
     addRadialRim360: addRadialRim360,
     addTextFace: addTextFace,
+    addFaceTexturePass: addFaceTexturePass,
     addInnerBevelShadow: addInnerBevelShadow,
     addInnerBevelHighlight: addInnerBevelHighlight,
     addPresentationLabels: addPresentationLabels
