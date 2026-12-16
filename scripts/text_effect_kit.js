@@ -155,9 +155,9 @@ var TEKit = (function () {
       y: 0,
       width: doc.width,
       height: doc.height,
-      name: opts.name || "[DOUBLE-CLICK] EDIT TEXT HERE"
+      name: opts.name || "Place your design here (Double click to edit)"
     });
-    so.colorLabel = "green";
+    so.colorLabel = opts.colorLabel || "blue";
     so.blendMode = opts.blendMode || "normal";
     so.opacity = opts.opacity !== undefined ? opts.opacity : 0;
     so.linkGroup = opts.linkGroup || 1;
@@ -226,8 +226,8 @@ var TEKit = (function () {
         ]
       }
     };
-    var baseLayer = doc.addFillLayer("[COLOR] Background Fill (Double-Click Box)", basePaint);
-    baseLayer.colorLabel = "orange";
+    var baseLayer = doc.addFillLayer(opts.colorLayerName || "Color Background", basePaint);
+    baseLayer.colorLabel = opts.colorLabel || "blue";
     baseLayer.blendMode = "normal";
     _intoGroup(doc, grp, baseLayer);
 
@@ -343,7 +343,7 @@ var TEKit = (function () {
         dx: startDx,
         dy: startDy,
         opacity: 100,
-        colorLabel: "orange",
+        colorLabel: opts.colorLabel || "blue",
         linkGroup: linkId,
         layerStyle: singleStyle
       });
@@ -351,7 +351,7 @@ var TEKit = (function () {
 
     var contourGroup = doc.addGroup(opts.groupName || "Sticker Outer Contour");
     contourGroup.blendMode = "normal";
-    contourGroup.colorLabel = "orange";
+    contourGroup.colorLabel = opts.colorLabel || "blue";
     _toRootTop(doc, contourGroup);
 
     var sliceStyle = {
@@ -429,7 +429,7 @@ var TEKit = (function () {
 
     var extGroup = doc.addGroup(opts.groupName || "3D Extrusion");
     extGroup.blendMode = "normal";
-    extGroup.colorLabel = "orange";
+    extGroup.colorLabel = opts.colorLabel || "blue";
     _toRootTop(doc, extGroup);
 
     for (var s = steps; s >= 1; s--) {
@@ -594,7 +594,7 @@ var TEKit = (function () {
       dx: opts.shiftX || 0,
       dy: opts.shiftY || 0,
       fillOpacity: (opts.fillColor || opts.fillGradient || opts.keepFill) ? 100 : 0,
-      colorLabel: "orange",
+      colorLabel: opts.colorLabel || "blue",
       linkGroup: opts.linkGroup || 1,
       layerStyle: layerStyle
     });
@@ -635,7 +635,7 @@ var TEKit = (function () {
       name: opts.groupName || opts.name || "Hero Text Face",
       dx: opts.dx || 0,
       dy: opts.dy || 0,
-      colorLabel: "orange",
+      colorLabel: opts.colorLabel || "blue",
       linkGroup: opts.linkGroup || 1,
       layerStyle: style
     });

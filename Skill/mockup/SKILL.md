@@ -19,9 +19,9 @@ description: >-
 4. **Seleksi Objek Presisi (`doc.selection.objectSelect` MobileSAM -> Mask Halus)**:
    - Jika `doc.selection.automaticSelectionAvailable` bernilai `true`, gunakan **`doc.selection.objectSelect(...)`** langsung pada layer foto sumber di Patchy untuk menyeleksi seluruh siluet objek secara presisi sub-piksel, lalu gunakan `{ point/rect, operation: "subtract" }` untuk membersihkan penghalang depan (tali hoodie, kerah dalam, manekin, jari, daun, gagang mug), dan pasang sebagai raster mask pada **`Group`** pembungkus Smart Object (`grp.setLayerMask({ fromSelection: true, feather: 1.5 })`).
    - Jika `automaticSelectionAvailable === false` (mis. build tanpa ONNX), barulah fallback ke ekstraksi kontur piksel Python (`PIL` + `numpy`) -> `patchy.io.readImage("scratch/mask.png", { grayscale: true })`. Dilarang menebak koordinat poligon kasar dengan mata!
-5. **Aturan Controller (`Default -> Pengecualian`)**:
-   - **Default**: Tempatkan 1 controller hijau **`[DOUBLE-CLICK] Edit Design`** (`opacity: 0`, `blendMode: "normal"`, **TANPA `linkGroup`**) di **baris #1 paling atas** root panel Layers (`doc.moveLayers([masterSO], { parentId: null })` terakhir sebelum `saveAs`), yang mengendalikan `masterSO.duplicate()` ter-warp di bawah `Shading`/`Highlights`. *(Nama layer mengikuti prompt user bila diminta khusus.)*
-   - **Pengecualian Multi-Panel (Box/Kemasan Beda Desain Per Sisi)**: Bila setiap sisi tampak butuh desain terpisah, gunakan penamaan seragam di paling atas root (`- Front`, `- Side`, `- Top`, semuanya `green`, `opacity: 0`, tanpa `linkGroup`).
+5. **Aturan Controller & Standar Magnific (`blue` label)**:
+   - **Default**: Tempatkan 1 controller berlabel **`blue`** **`Place your design here (Double click to edit)`** (`opacity: 0`, `blendMode: "normal"`, **TANPA `linkGroup`**) di **baris #1 paling atas** root panel Layers (`doc.moveLayers([masterSO], { parentId: null })` terakhir sebelum `saveAs`), yang mengendalikan `masterSO.duplicate()` ter-warp di bawah layer `FX`. Nama layer di dalam Smart Object: **`Place your design here`**. *(Nama layer boleh disesuaikan bila prompt user meminta nama khusus.)*
+   - **Pengecualian Multi-Panel (Box/Kemasan Beda Desain Per Sisi)**: Bila setiap sisi tampak butuh desain terpisah, gunakan penamaan seragam di paling atas root (`- Front`, `- Side`, `- Top`, semuanya `blue`, `opacity: 0`, tanpa `linkGroup`).
 
 ---
 
@@ -52,12 +52,12 @@ description: >-
 ---
 
 ## Fase 3 — Pencahayaan, Normalisasi Warna Ekstrim, & Placeholder Adaptif
-Susunan dari atas ke bawah:
-1. `[DOUBLE-CLICK] Edit Design` (`green`, `opacity: 0`, `normal`, **NO `linkGroup`**, selalu baris #1 root!)
-2. `Highlights & Material Texture` (`Screen`/`Soft Light` — ekstrak kilap spekular terang & tekstur serat bahan `High-Pass`)
-3. `Shading & Fold Shadows` (`Multiply` — **WAJIB dinormalisasi di Python**: pada objek **gelap/navy/hitam**, angkat warna dasar objek ke putih netral `#FFFFFF` di `Multiply` agar warna bahan asli TIDAK berubah lebih gelap atau belang kotak seperti panel tengah topi; pada objek **putih/glossy**, bersihkan base putih ke `#FFFFFF` di `Multiply` agar desain tetap cerah)
-4. `Mockup Design Group` (berisi `masterSO.duplicate()` ter-warp penuh + **`setLayerMask` halus** dari `obj_mask.png` / selection)
-5. `Background Photo`
+Susunan dari atas ke bawah (label **`blue`** untuk semua layer editable/FX sesuai standar Magnific):
+1. `Place your design here (Double click to edit)` (`blue`, `opacity: 0`, `normal`, **NO `linkGroup`**, selalu baris #1 root!)
+2. `FX light & Material Texture` (`blue`, `Screen`/`Soft Light` — ekstrak kilap spekular terang & tekstur serat bahan `High-Pass`)
+3. `FX shadow & Fold Shadows` (`blue`, `Multiply` — **WAJIB dinormalisasi di Python**: pada objek **gelap/navy/hitam**, angkat warna dasar objek ke putih netral `#FFFFFF` di `Multiply` agar warna bahan asli TIDAK berubah lebih gelap atau belang kotak seperti panel tengah topi; pada objek **putih/glossy**, bersihkan base putih ke `#FFFFFF` di `Multiply` agar desain tetap cerah)
+4. `Mockup Design Group` (`blue`, berisi `masterSO.duplicate()` ter-warp penuh + **`setLayerMask` halus ter-link** dari `obj_mask.png` / selection)
+5. `Background Photo` *(jika ada layer ubah warna objek, namai `Color [item]` dengan label `blue`)*
 
 ### Gaya Desain Placeholder `"Mockup Here"`
 - **Latar Transparan vs Penuh**: Untuk apparel (**kaos, hoodie, topi, totebag**) dan permukaan bertekstur (**mug, tumbler polos**), isi Smart Object **WAJIB memakai PNG transparan** dengan grafis ditempatkan di **zona aman tengah** (dada / depan mahkota / tengah mug) — JANGAN menaruh kotak background berwarna solid kecuali produknya memang tipe sampul/label penuh (buku, kaleng minuman full-wrap, box kemasan cetak penuh).
