@@ -78,12 +78,53 @@ jobs:
           cd Patchy-src
           bash scripts/dev/gegl/build-gegl-appimage.sh "$(pwd)"
 
+      - name: Cache & fetch MobileSAM + ONNX Runtime (AI Selection)
+        id: cache-ai-sam
+        uses: actions/cache@v4
+        with:
+          path: Patchy-src/.deps
+          key: linux-ai-sam-v1
+
+      - name: Provision ONNX Runtime & MobileSAM models
+        run: |
+          set -euo pipefail
+          DEPS="$(pwd)/Patchy-src/.deps"
+          ORT_ROOT="$DEPS/onnxruntime/1.30.0"
+          ORT_DIR="$ORT_ROOT/linux-x64"
+          MODEL_DIR="$DEPS/ai-models"
+          mkdir -p "$ORT_ROOT" "$MODEL_DIR"
+
+          fetch_chk() {
+            local url="$1" dst="$2" sha="$3"
+            if [ -f "$dst" ] && [ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$sha" ]; then
+              return 0
+            fi
+            curl -fL --retry 3 -o "$dst.part" "$url"
+            [ "$(sha256sum "$dst.part" | cut -d' ' -f1)" = "$sha" ]
+            mv "$dst.part" "$dst"
+          }
+
+          if [ ! -f "$ORT_DIR/include/onnxruntime_cxx_api.h" ]; then
+            TGZ="$ORT_ROOT/onnxruntime-linux-x64-1.30.0.tgz"
+            fetch_chk "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-x64-1.30.0.tgz" \
+              "$TGZ" "a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd"
+            rm -rf "$ORT_DIR"
+            tar -xzf "$TGZ" -C "$ORT_ROOT"
+            mv "$ORT_ROOT/onnxruntime-linux-x64-1.30.0" "$ORT_DIR"
+            rm -f "$TGZ"
+          fi
+
+          fetch_chk "https://github.com/SethRobinson/Patchy/releases/download/ai-models-1/mobile_sam_image_encoder_int8.onnx" \
+            "$MODEL_DIR/mobile_sam_image_encoder_int8.onnx" "6af3f249f7a5a6a8a3ef988b6814015e8c3a300977c135d1f9572ed2f2930cd7"
+          fetch_chk "https://github.com/SethRobinson/Patchy/releases/download/ai-models-1/sam_mask_decoder_multi_int8.onnx" \
+            "$MODEL_DIR/sam_mask_decoder_multi_int8.onnx" "aa1410bec8f050b6017fba29ca07f16317029a8f74a98e5998aeed46680c10a6"
+
       - name: Configure & build Patchy (linux-appimage preset)
         env:
           LANG: en_US.UTF-8
         run: |
           cd Patchy-src
-          cmake --preset linux-appimage -DPATCHY_ENABLE_AI_SELECTION=OFF -DPATCHY_REQUIRE_AI_SELECTION=OFF
+          cmake --preset linux-appimage -DPATCHY_ENABLE_AI_SELECTION=ON -DPATCHY_REQUIRE_AI_SELECTION=ON -DPATCHY_ENABLE_SELECT_SUBJECT=OFF
           cmake --build --preset linux-appimage --target patchy_refresh_build_stamp -j "$(nproc)"
           cmake --build --preset linux-appimage -j "$(nproc)"
 
@@ -122,6 +163,10 @@ jobs:
           mv "$GEGL_ASIDE/gegl" "$APPDIR/usr/lib/patchy/gegl"
           rmdir "$GEGL_ASIDE"
 
+          cp -a "$ROOT/build/appimage/libonnxruntime.so"* "$APPDIR/usr/bin/"
+          test -f "$APPDIR/usr/share/patchy/ai-models/mobile_sam_image_encoder_int8.onnx"
+          test -f "$APPDIR/usr/share/patchy/ai-models/sam_mask_decoder_multi_int8.onnx"
+
           if [ -f "$APPDIR/AppRun.wrapped" ]; then
             mv -f "$APPDIR/AppRun.wrapped" "$APPDIR/AppRun"
           fi
@@ -133,6 +178,17 @@ jobs:
           SMOKE=$(mktemp -d /tmp/patchy-smoke.XXXXXX)
           mkdir -p "$SMOKE/settings"
           cp Patchy-src/packaging/gegl-smoke.js "$SMOKE/smoke.js"
+          cat << 'EOF' >> "$SMOKE/smoke.js"
+          var samDoc = app.newDocument(128, 128, { name: "sam smoke" });
+          check(samDoc.selection.automaticSelectionAvailable === true, "automaticSelectionAvailable must be true");
+          samDoc.activeLayer.fillRect(0, 0, 128, 128, "#000000");
+          samDoc.activeLayer.fillRect(32, 32, 64, 64, "#ffffff");
+          samDoc.selection.objectSelect({ point: { x: 64, y: 64 } });
+          var samMask = samDoc.selection.getMask();
+          check(samMask && samMask.width > 20 && samMask.height > 20, "objectSelect produced empty mask");
+          console.log("sam ok: " + samDoc.selection.objectSelectionModel);
+          samDoc.close();
+          EOF
           timeout 180 env \
             QT_QPA_PLATFORM=offscreen \
             PATCHY_SETTINGS_DIR="$SMOKE/settings" \
