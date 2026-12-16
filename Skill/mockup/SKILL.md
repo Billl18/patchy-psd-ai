@@ -27,7 +27,7 @@ description: >-
 
 ## Fase 1 — Seleksi Objek & Pengukuran Proporsi Nyata
 1. **Ekstrak Mask Full-Objek + Oklusi & Cek Pra-Warp (`mask_check.png`)**:
-   - Buka foto sumber di dokumen sementara / layer background Patchy, jalankan `doc.selection.objectSelect({ rect: { x, y, width, height } })` untuk menangkap seluruh objek utama (`kaos/hoodie/topi/mug/box`), potong penghalang depan (`subtract`), lalu simpan mask (`patchy.io.writeImage("scratch/obj_mask.png", doc.selection.getMask())`) sekaligus baca bbox aktualnya.
+   - Buka foto sumber di dokumen sementara / layer background Patchy, jalankan `doc.selection.objectSelect({ rect: { x, y, width, height } })` untuk menangkap seluruh objek utama (`kaos/hoodie/topi/mug/box`), potong penghalang depan (`subtract`), lalu bersihkan noise/bintik tepi mask di Python (*despeckle* pulau kecil & tutup lubang mikro agar tepi tidak bergerigi/*Bad Cut*) menjadi `scratch/obj_mask.png`, dan pasang pada `Group` dengan **`feather: 1.0–1.5`** (jangan `0`).
    - *(Jika `automaticSelectionAvailable === false`, jalankan ekstraksi piksel Python ke `scratch/obj_mask.png`.)*
    - **WAJIB cek seleksi mentah sebelum warp** dengan membandingkannya langsung terhadap foto asli:
      ```bash
@@ -60,7 +60,9 @@ Susunan dari atas ke bawah (label **`blue`** untuk semua layer editable/FX sesua
 5. `Background Photo` *(jika ada layer ubah warna objek, namai `Color [item]` dengan label `blue`)*
 
 ### Gaya Desain Placeholder `"Mockup Here"`
-- **Latar Transparan vs Penuh**: Untuk apparel (**kaos, hoodie, topi, totebag**) dan permukaan bertekstur (**mug, tumbler polos**), isi Smart Object **WAJIB memakai PNG transparan** dengan grafis ditempatkan di **zona aman tengah** (dada / depan mahkota / tengah mug) — JANGAN menaruh kotak background berwarna solid kecuali produknya memang tipe sampul/label penuh (buku, kaleng minuman full-wrap, box kemasan cetak penuh).
+- **Latar Transparan vs Penuh (Wajib Rapi & Penuh Estetika Magnific)**:
+  - **Apparel & Keramik/Kanvas Polos** (**kaos, hoodie, topi, totebag, mug polos**): isi Smart Object **WAJIB memakai PNG transparan** dengan grafis ditempatkan di **zona aman tengah** (dada / depan mahkota / tengah mug) — JANGAN menaruh kotak background solid yang menutupi warna bahan asli.
+  - **Kemasan & Sampul Cetak Penuh** (**kemasan snack/ciki, pouch, sachet, kaleng, botol berlabel penuh, box kardus, buku/majalah**): buat **desain grafis full-bleed penuh 100% kanvas Smart Object** (berlatar warna/pola kaya khas produk komersial dengan teks utama `"Mockup Here"`), JANGAN hanya menaruh 1 stiker kecil mengambang di tengah bidang kosong.
 - **Tipografi Adaptif Sesuai Karakter Produk (DILARANG monoton Montserrat)**:
   - **Kaos / Hoodie / Apparel kasual**: pakai gaya **handwriting, doodle sketch, streetwear brush, atau retro/vintage lettering** yang ekspresif.
   - **Topi / Aksesoris outdoor**: pakai gaya **stitched emblem, vintage crest, atau rough stamp typography**.
