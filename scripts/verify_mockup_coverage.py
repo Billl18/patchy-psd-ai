@@ -13,6 +13,11 @@ Modes:
        - <qa.png>      : full-frame cyan coverage tint + 2px magenta contour + bbox metrics
        - <qa_zoom.png> : 5-panel zoomed inspection sheet (TOP, BOTTOM, LEFT, RIGHT, CENTER/SEAM)
                          so thin white edge gaps or foreground bleed are impossible to miss.
+  3) --mask-check --bg <src> --mask <obj_mask.png> --out <mask_check.png>
+     Pre-warp visual QA comparing the original source photo (left) side-by-side
+     against the isolated object selection over bright chroma green (right) with
+     a 2px magenta contour so excess table/shadow bleed or missed corners are
+     immediately obvious before running warp or Nano Banana.
 """
 
 from __future__ import annotations
@@ -200,6 +205,80 @@ def _build_zoom_sheet(
     print(f"[ok] Saved zoom QA sheet: {zoom_path}")
 
 
+def _perimeter_edge(active: np.ndarray) -> np.ndarray:
+    padded = np.pad(active, 1, mode="constant", constant_values=False)
+    eroded = (
+        padded[1:-1, 1:-1]
+        & padded[:-2, 1:-1]
+        & padded[2:, 1:-1]
+        & padded[1:-1, :-2]
+        & padded[1:-1, 2:]
+    )
+    return active & (~eroded)
+
+
+def check_mask_vs_source(bg_path: Path, mask_path: Path, out_path: Path) -> int:
+    bg = Image.open(bg_path).convert("RGB")
+    mask_im = Image.open(mask_path).convert("L")
+    if mask_im.size != bg.size:
+        mask_im = mask_im.resize(bg.size, Image.Resampling.BILINEAR)
+
+    m = np.asarray(mask_im, dtype=np.uint8)
+    active = m >= 128
+    h, w = active.shape
+    ys, xs = np.where(active)
+    if len(xs) == 0:
+        print("[warn] Mask check detected 0 selected pixels! Fix objectSelect/mask first.", file=sys.stderr)
+        bg.save(out_path)
+        return 1
+
+    x0, x1 = int(xs.min()), int(xs.max())
+    y0, y1 = int(ys.min()), int(ys.max())
+    area_pct = (float(active.sum()) / float(w * h)) * 100.0
+    bw, bh = x1 - x0 + 1, y1 - y0 + 1
+
+    bg_arr = np.asarray(bg, dtype=np.float32)
+    alpha = (m.astype(np.float32) / 255.0)[..., None]
+    chroma = np.array([[[0.0, 210.0, 95.0]]], dtype=np.float32)
+    cutout_arr = np.clip(bg_arr * alpha + chroma * (1.0 - alpha), 0, 255).astype(np.uint8)
+    edge = _perimeter_edge(active)
+    cutout_arr[edge] = [255, 0, 140]
+    cutout_im = Image.fromarray(cutout_arr, mode="RGB")
+
+    # Side-by-side panel: Original Source vs Cutout Selection Check
+    panel_w, panel_h = 720, 720
+    scale = min(panel_w / w, panel_h / h)
+    nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+    left_im = bg.resize((nw, nh), Image.Resampling.LANCZOS)
+    right_im = cutout_im.resize((nw, nh), Image.Resampling.LANCZOS)
+
+    pad, gap, hdr_h = 20, 18, 42
+    total_w = pad * 2 + nw * 2 + gap
+    total_h = pad * 2 + hdr_h + nh + 36
+    sheet = Image.new("RGB", (total_w, total_h), (241, 245, 249))
+    draw = ImageDraw.Draw(sheet)
+    f_hdr = _load_font(18)
+    f_info = _load_font(15)
+
+    draw.rectangle([pad, pad, pad + nw, pad + hdr_h], fill=(15, 23, 42))
+    draw.text((pad + 12, pad + 10), "ASLI (FOTO SUMBER)", fill=(255, 255, 255), font=f_hdr)
+    sheet.paste(left_im, (pad, pad + hdr_h))
+
+    rx = pad + nw + gap
+    draw.rectangle([rx, pad, rx + nw, pad + hdr_h], fill=(37, 99, 235))
+    draw.text((rx + 12, pad + 10), "HASIL SELEKSI MASK (CEK KELEBIHAN/KURANG)", fill=(255, 255, 255), font=f_hdr)
+    sheet.paste(right_im, (rx, pad + hdr_h))
+
+    info = f"Mask: {area_pct:.1f}% canvas | BBox: ({x0},{y0})-({x1},{y1}) [{bw}x{bh}] | Hijau = terbuang, Magenta = batas tepi"
+    draw.text((pad, pad + hdr_h + nh + 10), info, fill=(15, 23, 42), font=f_info)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, "PNG")
+    print(f"[ok] {info}")
+    print(f"[ok] Saved pre-warp mask check: {out_path}")
+    return 0
+
+
 def analyze_coverage(
     bg_path: Path,
     render_path: Path,
@@ -235,15 +314,7 @@ def analyze_coverage(
     ov_arr = np.zeros((h, w, 4), dtype=np.uint8)
     ov_arr[active] = [0, 220, 255, 70]
 
-    padded = np.pad(active, 1, mode="constant", constant_values=False)
-    eroded = (
-        padded[1:-1, 1:-1]
-        & padded[:-2, 1:-1]
-        & padded[2:, 1:-1]
-        & padded[1:-1, :-2]
-        & padded[1:-1, 2:]
-    )
-    edge = active & (~eroded)
+    edge = _perimeter_edge(active)
     ov_arr[edge] = [255, 0, 140, 230]
 
     overlay = Image.fromarray(ov_arr, mode="RGBA")
@@ -281,6 +352,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Diagnostic grid generator & edge-zoom coverage QA for Patchy PSD Mockups.")
     parser.add_argument("--make-grid", help="Generate diagnostic 1:1 calibration grid PNG at this path.")
     parser.add_argument("--grid-size", default="1800x1800", help="Grid dimensions WxH for --make-grid (default: 1800x1800).")
+    parser.add_argument("--mask-check", action="store_true", help="Compare original photo vs selection mask before warp.")
+    parser.add_argument("--mask", help="Path to 8-bit grayscale object mask PNG for --mask-check.")
     parser.add_argument("--bg", help="Clean original source photo.")
     parser.add_argument("--render", help="Rendered Patchy grid/test preview.")
     parser.add_argument("--out", help="Output diagnostic QA overlay PNG.")
@@ -294,8 +367,13 @@ def main() -> int:
             raise SystemExit(f"[error] Invalid --grid-size '{args.grid_size}', expected WxH (e.g. 2000x1400).")
         return generate_diagnostic_grid(Path(args.make_grid), int(parts[0]), int(parts[1]))
 
+    if args.mask_check:
+        if not args.bg or not args.mask or not args.out:
+            parser.error("--mask-check requires --bg, --mask, and --out.")
+        return check_mask_vs_source(Path(args.bg), Path(args.mask), Path(args.out))
+
     if not args.bg or not args.render or not args.out:
-        parser.error("Analysis mode requires --bg, --render, and --out (or use --make-grid).")
+        parser.error("Analysis mode requires --bg, --render, and --out (or use --make-grid / --mask-check).")
 
     return analyze_coverage(
         Path(args.bg),

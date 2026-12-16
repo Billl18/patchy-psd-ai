@@ -26,9 +26,14 @@ description: >-
 ---
 
 ## Fase 1 — Seleksi Objek & Pengukuran Proporsi Nyata
-1. **Ekstrak Mask Full-Objek + Oklusi**:
+1. **Ekstrak Mask Full-Objek + Oklusi & Cek Pra-Warp (`mask_check.png`)**:
    - Buka foto sumber di dokumen sementara / layer background Patchy, jalankan `doc.selection.objectSelect({ rect: { x, y, width, height } })` untuk menangkap seluruh objek utama (`kaos/hoodie/topi/mug/box`), potong penghalang depan (`subtract`), lalu simpan mask (`patchy.io.writeImage("scratch/obj_mask.png", doc.selection.getMask())`) sekaligus baca bbox aktualnya.
    - *(Jika `automaticSelectionAvailable === false`, jalankan ekstraksi piksel Python ke `scratch/obj_mask.png`.)*
+   - **WAJIB cek seleksi mentah sebelum warp** dengan membandingkannya langsung terhadap foto asli:
+     ```bash
+     python3 scripts/verify_mockup_coverage.py --mask-check --bg <foto_sumber> --mask scratch/obj_mask.png --out scratch/mask_check.png
+     ```
+     Periksa `scratch/mask_check.png` lewat `read_file` (**Asli** di kiri vs **Hasil Seleksi di atas hijau chroma** di kanan): jika masih ada meja/bayangan ikut terseleksi (*kelebihan*) atau tepi objek kepotong (*kurang*), perbaiki (`subtract`/`add` atau `quad` presisi untuk kotak datar) dan ulangi `--mask-check` hingga bersih sebelum masuk Fase 2!
 2. **Kelengkungan & Perspektif Kamera**:
    - **Silinder / Kerucut**: Ukur tinggi lengkung elips tutup atas vs alas bawah **secara terpisah** dari piksel foto serta *taper* kerucut.
 3. **Dimensi Kanvas Editable `(W_so, H_so)`**: Hitung bentangan sejati agar lingkaran uji `1:1` tidak lonjong (silinder $W_{\text{arc}} \approx 1.57 \, W_{\text{front}}$, topi/kubah $W_{\text{arc}} \approx 1.45\text{–}1.60 \, W_{\text{front}}$, bidang miring pakai panjang sisi aktual), lalu skalakan tajam ke `1800–2400 px` pada sisi terpanjang.
