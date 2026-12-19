@@ -41,20 +41,27 @@ description: >-
      python3 scripts/verify_mockup_coverage.py --mask-check --bg <foto_sumber> --mask scratch/obj_mask.png --out scratch/mask_check.png --step mask_v1
      ```
      Periksa `scratch/mask_check.png` lewat `read_file` (**Asli** di kiri vs **Hasil Seleksi di atas hijau chroma** di kanan): pastikan **SELURUH objek utama (termasuk kupluk, lengan, dan lipatan bawah/samping)** ikut terisolasi bersih tanpa terpotong rata, **tidak ada sisa tepi tipis objek yang ikut terbuang hijau**, dan tidak ada meja/bayangan ikut terseleksi! Jika muncul `[WARN] shape fills ...%` pada benda melengkung (mug/cangkir/topi/botol/pakaian), artinya mask masih berupa kotak kasar — wajib perbaiki (`mask_v2`, dst.) dan ulangi `--mask-check --step mask_v2` sebelum masuk Fase 2.
-   - **Kunci Bounding Box Warp dari Mask Penuh:** Ukur `bbox (x0, y0, x1, y1)` langsung dari piksel putih `scratch/obj_mask.png` di Python (`Image.open(...).getbbox()`). Bentangan `4×4` Bezier Warp di Fase 2 **WAJIB menutupi `>= bbox` penuh `obj_mask.png`** — dilarang mempersempit kotak warp ke satu bidang datar di dalam objek!
-2. **Kelengkungan & Perspektif Kamera**:
-   - **Silinder / Kerucut**: Ukur tinggi lengkung elips tutup atas vs alas bawah **secara terpisah** dari piksel foto serta *taper* kerucut.
-3. **Dimensi Kanvas Editable `(W_so, H_so)`**: Hitung bentangan sejati agar lingkaran uji `1:1` tidak lonjong (silinder $W_{\text{arc}} \approx 1.57 \, W_{\text{front}}$, topi/kubah $W_{\text{arc}} \approx 1.45\text{–}1.60 \, W_{\text{front}}$, bidang miring pakai panjang sisi aktual), lalu skalakan tajam ke `1800–2400 px` pada sisi terpanjang.
+   - **WAJIB Ukur Geometri Kontur Otomatis (Bebas Nama Benda!)**: setelah `scratch/obj_mask.png` lolos `--mask-check`, jalankan:
+     ```bash
+     python3 scripts/verify_mockup_coverage.py --measure-mask --mask scratch/obj_mask.png --so-long-side 2000
+     ```
+     Gunakan JSON hasil ukur tersebut untuk **setiap permukaan (`surfaces[]`)**:
+     * **`recommended_so_size [W_so, H_so]`**: wajib pakai rasio kanvas editable persis dari panjang bentangan sisi aktual ini (bukan ukuran persegi/tebakan!), agar ketika pembeli mengisi kanvas Smart Object penuh, posisinya **1:1 pas dengan permukaan objek dan tidak keburu tembus/terpotong**.
+     * **`quad_tl_tr_br_bl` + `recommended_mode` (`planar_quad` vs `bezier_4x4`) + `sides.{top,bottom,left,right}.bow_px` / `max_dev_pct`**: menjadi acuan utama Fase 2 (jangan menebak metode warp hanya dari nama benda!).
+     * Untuk permukaan yang melengkung/organik (`bezier_4x4`), bentangan sudut terluar `4×4` Bezier tetap wajib mencakup seluruh `bbox` `obj_mask.png` — dilarang mempersempit kotak warp ke sebagian bidang saja!
 
 ---
 
-## Fase 2 — Topologi Deformasi & Aturan *Shared Seam*
-- **Bidang Planar Miring**: `layer.transform({ quad })` tepat di 4 sudut perspektif (`TL, TR, BR, BL`).
-- **1 Lengkung Tunggal Halus** *(Kaleng, Botol, Gelas, Mug, Topi Baseball/Kubah, Kaos/Hoodie Gantung maupun Dilipat)*:
-  - Gunakan **1 `4×4 Bezier Warp` utuh** yang sudut-sudut terluarnya **`over-span` melewati seluruh `bbox (x0, y0, x1, y1)` dari `scratch/obj_mask.png`** (jangan pernah membungkus hanya bidang datar atas lipatan hoodie atau dada tengah!).
-  - Pada **topi/kubah**, bentangkan `4×4` melewati **seluruh mahkota depan + samping** (bukan berhenti di jahitan tengah!), dan **hindari** memecah topi menjadi 2 panel kiri-kanan.
-- **Bidang Patah atau $\ge 2$ Puncak Lengkung** ***(Buku Terbuka 2 Halaman, Box Multi-Sisi, Kain/Pouch $\ge 2$ Gelombang)***:
-  - **WAJIB `Linked Multi-Zone Warp`** (`Halaman Kiri 4×4` + `Halaman Kanan 4×4`).
+## Fase 2 — Topologi Deformasi (Berbasis Hasil Ukur Geometri, Bukan Nama Benda)
+Pilih metode warp **langsung dari angka `recommended_mode` & `bow_px` hasil `--measure-mask`**, bukan dari tebakan nama objek:
+- **`planar_quad` (4 sisi lurus — `max_side_curve_pct < 2.0%`, boleh memiliki *rounded corner* lokal di ujung sudut)**:
+  - Gunakan `layer.transform({ quad })` dengan 4 titik sudut **`quad_tl_tr_br_bl` tepat 1:1** pada garis tepi lurus asli.
+  - **DILARANG `over-span` melebar keluar batas bidang!** Biarkan sudut membulat kecil dipotong rapi oleh `Layer Mask`, sehingga ketika user mengisi desain memenuhi kanvas editable, desainnya pas 1:1 dan tidak tembus/terpotong sebelum penuh.
+- **`bezier_4x4` (ada minimal 1 sisi melengkung nyata — `max_side_curve_pct >= 2.0%`)**:
+  - Gunakan **1 `4×4 Bezier Warp` utuh** yang sudut-sudut terluarnya mencakup penuh `bbox` permukaan (`obj_mask.png`).
+  - **WAJIB bengkokkan titik kontrol tepi & tengah (`rows 1–2` dan/atau `cols 1–2`) sesuai besar dan arah `bow_px` pada `sides.{top,bottom,left,right}`**! **DILARANG** hanya memindahkan 4 titik sudut luar sementara 12 titik kontrol tengah tetap kolinear/lurus (yang membuat permukaan melengkung tampak kaku/lurus!).
+- **Pertemuan $\ge 2$ Bidang Bersudut Berbeda / Patahan Tajam**:
+  - **WAJIB `Linked Multi-Zone Warp`** (`Zona Kiri 4×4` + `Zona Kanan 4×4`).
   - **Shared Seam Coordinates**: Sisi pertemuan antarzona wajib memakai **1 variabel array titik rusuk yang sama persis** di JS (`const seamEdge = [...]`), tidak boleh mengetik ulang angka terpisah.
 
 ---

@@ -26,6 +26,12 @@ Modes:
   5) --build-progression --bg <src> [--final <final.png>] --out <qa_progression.png>
      Builds a labeled grid strip showing [ASLI] -> [step 1] -> [step 2] -> ... -> [FINAL]
      so every improvement (or lack of progress) is transparently visible.
+
+  6) --measure-mask --mask <obj_mask.png> [--so-long-side 2000]
+     Object-name-agnostic geometry analyzer. Splits the mask into connected components,
+     computes each surface's true oriented corners (TL, TR, BR, BL), per-side chord
+     curvature (max deviation % & signed bow px), true arc-length aspect ratio (W_so x H_so),
+     and recommends `planar_quad` vs `bezier_4x4` directly from pixel geometry.
 """
 
 from __future__ import annotations
@@ -33,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
@@ -327,6 +334,289 @@ def build_progression_strip(
     return 0
 
 
+def _extract_components(active: np.ndarray, max_dim: int = 480) -> list[dict]:
+    """Find connected components on a downsampled grid for fast pure-NumPy/PIL execution."""
+    h, w = active.shape
+    scale = min(1.0, float(max_dim) / float(max(h, w)))
+    sw = max(16, int(round(w * scale)))
+    sh = max(16, int(round(h * scale)))
+    sx = float(w) / float(sw)
+    sy = float(h) / float(sh)
+
+    small_im = Image.fromarray((active.astype(np.uint8) * 255), mode="L").resize((sw, sh), Image.Resampling.NEAREST)
+    sm = np.asarray(small_im, dtype=np.uint8) >= 128
+    total_px = int(sm.sum())
+    if total_px == 0:
+        return []
+    min_px = max(25, int(total_px * 0.015))
+
+    visited = np.zeros_like(sm, dtype=bool)
+    comps: list[dict] = []
+    for y in range(sh):
+        row = sm[y]
+        if not row.any():
+            continue
+        for x in range(sw):
+            if not row[x] or visited[y, x]:
+                continue
+            q = deque([(y, x)])
+            visited[y, x] = True
+            ys_c: list[int] = []
+            xs_c: list[int] = []
+            while q:
+                cy, cx = q.popleft()
+                ys_c.append(cy)
+                xs_c.append(cx)
+                if cy > 0 and sm[cy - 1, cx] and not visited[cy - 1, cx]:
+                    visited[cy - 1, cx] = True
+                    q.append((cy - 1, cx))
+                if cy + 1 < sh and sm[cy + 1, cx] and not visited[cy + 1, cx]:
+                    visited[cy + 1, cx] = True
+                    q.append((cy + 1, cx))
+                if cx > 0 and sm[cy, cx - 1] and not visited[cy, cx - 1]:
+                    visited[cy, cx - 1] = True
+                    q.append((cy, cx - 1))
+                if cx + 1 < sw and sm[cy, cx + 1] and not visited[cy, cx + 1]:
+                    visited[cy, cx + 1] = True
+                    q.append((cy, cx + 1))
+
+            if len(xs_c) < min_px:
+                continue
+            c_mask = np.zeros_like(sm, dtype=bool)
+            c_mask[ys_c, xs_c] = True
+            bx0 = max(0, int(round(min(xs_c) * sx)))
+            by0 = max(0, int(round(min(ys_c) * sy)))
+            bx1 = min(w - 1, int(round((max(xs_c) + 1) * sx)) - 1)
+            by1 = min(h - 1, int(round((max(ys_c) + 1) * sy)) - 1)
+            comps.append({
+                "mask": c_mask,
+                "sx": sx,
+                "sy": sy,
+                "bbox": [bx0, by0, bx1, by1],
+                "area_px": int(round(len(xs_c) * sx * sy)),
+            })
+
+    comps.sort(key=lambda c: (c["bbox"][0], c["bbox"][1]))
+    return comps
+
+
+def _line_intersection(p1: np.ndarray, d1: np.ndarray, p2: np.ndarray, d2: np.ndarray) -> np.ndarray:
+    mat = np.array([[d1[0], -d2[0]], [d1[1], -d2[1]]], dtype=np.float64)
+    det = float(np.linalg.det(mat))
+    if abs(det) < 1e-6:
+        return (p1 + p2) * 0.5
+    t = float(np.linalg.solve(mat, p2 - p1)[0])
+    return p1 + t * d1
+
+
+def _order_corners_tl_tr_br_bl(pts: np.ndarray) -> list[list[float]]:
+    c = pts.mean(axis=0)
+    angles = np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0])
+    idx = np.argsort(angles)
+    ordered = pts[idx]
+    # Rotate cyclic list so TL (minimum x+y) is first
+    sums = ordered[:, 0] + ordered[:, 1]
+    tl_i = int(np.argmin(sums))
+    ordered = np.roll(ordered, -tl_i, axis=0)
+    # Ensure clockwise order (TL -> TR -> BR -> BL)
+    v1 = ordered[1] - ordered[0]
+    v2 = ordered[3] - ordered[0]
+    if v1[0] * v2[1] - v1[1] * v2[0] < 0:
+        ordered = ordered[[0, 3, 2, 1]]
+    return [[round(float(p[0]), 1), round(float(p[1]), 1)] for p in ordered]
+
+
+def _envelope_stats(coord: np.ndarray, val: np.ndarray, is_horizontal: bool, is_min: bool) -> dict:
+    order = np.argsort(coord)
+    cs = coord[order]
+    vs = val[order]
+    c0, c1 = float(cs[0]), float(cs[-1])
+    span = max(1e-6, c1 - c0)
+
+    # Bin along primary axis and keep outer envelope so inner holes/corners don't bias fit
+    bins = max(12, min(40, int(span / 4)))
+    edges = np.linspace(c0, c1, bins + 1)
+    ec: list[float] = []
+    ev: list[float] = []
+    for b in range(bins):
+        sel = (cs >= edges[b]) & (cs <= edges[b + 1] if b == bins - 1 else cs < edges[b + 1])
+        if np.any(sel):
+            ec.append(float(cs[sel].mean()))
+            ev.append(float(vs[sel].min() if is_min else vs[sel].max()))
+    ec_a = np.asarray(ec, dtype=np.float64)
+    ev_a = np.asarray(ev, dtype=np.float64)
+    if len(ec_a) < 4:
+        return {"pts": np.column_stack([ec_a, ev_a]) if is_horizontal else np.column_stack([ev_a, ec_a]), "max_dev_pct": 0.0, "bow_px": 0.0, "arc_len": span, "line": (np.array([c0, 0.0]), np.array([1.0, 0.0]))}
+
+    # Trim outer 12% corners so local rounded corners aren't misread as full-side curvature
+    lo = c0 + 0.12 * span
+    hi = c1 - 0.12 * span
+    mid_sel = (ec_a >= lo) & (ec_a <= hi)
+    if int(mid_sel.sum()) < 4:
+        mid_sel = np.ones_like(ec_a, dtype=bool)
+    mc = ec_a[mid_sel]
+    mv = ev_a[mid_sel]
+
+    # Straight chord between ends of the trimmed envelope to measure true bow amplitude
+    p_s = np.array([mc[0], mv[0]], dtype=np.float64)
+    p_e = np.array([mc[-1], mv[-1]], dtype=np.float64)
+    chord = p_e - p_s
+    chord_len = max(1e-6, float(np.linalg.norm(chord)))
+    normal = np.array([-chord[1] / chord_len, chord[0] / chord_len], dtype=np.float64)
+    signed_dists = (np.column_stack([mc, mv]) - p_s) @ normal
+    max_i = int(np.argmax(np.abs(signed_dists)))
+    signed_bow = float(signed_dists[max_i])
+    max_dev_pct = (abs(signed_bow) / chord_len) * 100.0
+
+    # Least-squares line fit on the trimmed envelope for corner extrapolation
+    slope, intercept = np.polyfit(mc, mv, 1)
+    if is_horizontal:
+        p0 = np.array([mc[0], slope * mc[0] + intercept], dtype=np.float64)
+        d_vec = np.array([1.0, float(slope)], dtype=np.float64)
+        arc_pts = np.column_stack([ec_a, ev_a])
+    else:
+        p0 = np.array([slope * mc[0] + intercept, mc[0]], dtype=np.float64)
+        d_vec = np.array([float(slope), 1.0], dtype=np.float64)
+        arc_pts = np.column_stack([ev_a, ec_a])
+    d_vec /= max(1e-6, float(np.linalg.norm(d_vec)))
+
+    # Arc length along full side envelope
+    diffs = np.diff(arc_pts, axis=0)
+    arc_len = float(np.sum(np.linalg.norm(diffs, axis=1)))
+    return {
+        "max_dev_pct": round(max_dev_pct, 2),
+        "bow_px": round(signed_bow, 1),
+        "arc_len": arc_len,
+        "line": (p0, d_vec),
+    }
+
+
+def _measure_component_geometry(comp: dict, so_long_side: int = 2000) -> dict:
+    cm = comp["mask"]
+    sx, sy = comp["sx"], comp["sy"]
+    edge = _perimeter_edge(cm)
+    eys, exs = np.where(edge)
+    pts = np.column_stack([exs.astype(np.float64) * sx, eys.astype(np.float64) * sy])
+    center = pts.mean(axis=0)
+    rel = pts - center
+
+    # Sweep orientation 0..89 deg to align tilted/isometric shapes cleanly
+    best_area = float("inf")
+    best_theta = 0.0
+    for deg in range(90):
+        th = np.deg2rad(deg)
+        ct, st = float(np.cos(th)), float(np.sin(th))
+        u = rel[:, 0] * ct + rel[:, 1] * st
+        v = -rel[:, 0] * st + rel[:, 1] * ct
+        area = (float(u.max()) - float(u.min())) * (float(v.max()) - float(v.min()))
+        if area < best_area:
+            best_area = area
+            best_theta = th
+
+    ct, st = float(np.cos(best_theta)), float(np.sin(best_theta))
+    u = rel[:, 0] * ct + rel[:, 1] * st
+    v = -rel[:, 0] * st + rel[:, 1] * ct
+    u0, u1 = float(u.min()), float(u.max())
+    v0, v1 = float(v.min()), float(v.max())
+    uw, vh = max(1e-6, u1 - u0), max(1e-6, v1 - v0)
+
+    top_sel = v <= v0 + 0.35 * vh
+    bot_sel = v >= v1 - 0.35 * vh
+    left_sel = u <= u0 + 0.35 * uw
+    right_sel = u >= u1 - 0.35 * uw
+
+    top_st = _envelope_stats(u[top_sel], v[top_sel], True, True)
+    bot_st = _envelope_stats(u[bot_sel], v[bot_sel], True, False)
+    left_st = _envelope_stats(v[left_sel], u[left_sel], False, True)
+    right_st = _envelope_stats(v[right_sel], u[right_sel], False, False)
+
+    # Intersect fitted edge lines in rotated frame to obtain sharp corners (ignoring local corner rounding)
+    c_uv = np.array([
+        _line_intersection(*top_st["line"], *left_st["line"]),
+        _line_intersection(*top_st["line"], *right_st["line"]),
+        _line_intersection(*bot_st["line"], *right_st["line"]),
+        _line_intersection(*bot_st["line"], *left_st["line"]),
+    ], dtype=np.float64)
+
+    # Rotate back to full-res image coordinates
+    c_xy = np.column_stack([
+        c_uv[:, 0] * ct - c_uv[:, 1] * st + center[0],
+        c_uv[:, 0] * st + c_uv[:, 1] * ct + center[1],
+    ])
+    # Compute paired lengths BEFORE cyclic reordering so top/bottom & left/right always match c_xy edges
+    len_top = max(float(np.linalg.norm(c_xy[1] - c_xy[0])), top_st["arc_len"])
+    len_bot = max(float(np.linalg.norm(c_xy[2] - c_xy[3])), bot_st["arc_len"])
+    len_left = max(float(np.linalg.norm(c_xy[3] - c_xy[0])), left_st["arc_len"])
+    len_right = max(float(np.linalg.norm(c_xy[2] - c_xy[1])), right_st["arc_len"])
+    edge_w = 0.5 * (len_top + len_bot)
+    edge_h = 0.5 * (len_left + len_right)
+
+    quad = _order_corners_tl_tr_br_bl(c_xy)
+    # Match SO canvas orientation to the ordered quad's top edge (quad[0]->quad[1])
+    ord_top_len = float(np.linalg.norm(np.array(quad[1]) - np.array(quad[0])))
+    if abs(ord_top_len - len_left) < abs(ord_top_len - len_top) and abs(ord_top_len - len_top) > 10.0:
+        edge_w, edge_h = edge_h, edge_w
+    long_side = max(1.0, edge_w, edge_h)
+    scale_so = float(so_long_side) / long_side
+    so_w = max(256, int(round(edge_w * scale_so)))
+    so_h = max(256, int(round(edge_h * scale_so)))
+
+    sides = {
+        "top": {"max_dev_pct": top_st["max_dev_pct"], "bow_px": top_st["bow_px"], "arc_len_px": round(top_st["arc_len"], 1)},
+        "bottom": {"max_dev_pct": bot_st["max_dev_pct"], "bow_px": bot_st["bow_px"], "arc_len_px": round(bot_st["arc_len"], 1)},
+        "left": {"max_dev_pct": left_st["max_dev_pct"], "bow_px": left_st["bow_px"], "arc_len_px": round(left_st["arc_len"], 1)},
+        "right": {"max_dev_pct": right_st["max_dev_pct"], "bow_px": right_st["bow_px"], "arc_len_px": round(right_st["arc_len"], 1)},
+    }
+    max_curve_pct = max(s["max_dev_pct"] for s in sides.values())
+    rec_mode = "bezier_4x4" if max_curve_pct >= 2.0 else "planar_quad"
+
+    return {
+        "bbox": comp["bbox"],
+        "tilt_deg": round(float(np.rad2deg(best_theta)), 1),
+        "quad_tl_tr_br_bl": quad,
+        "measured_size_px": [round(edge_w, 1), round(edge_h, 1)],
+        "recommended_so_size": [so_w, so_h],
+        "recommended_aspect_w_over_h": round(edge_w / max(1e-6, edge_h), 3),
+        "max_side_curve_pct": max_curve_pct,
+        "recommended_mode": rec_mode,
+        "sides": sides,
+    }
+
+
+def measure_mask_geometry(mask_path: Path, so_long_side: int = 2000) -> int:
+    mask_im = Image.open(mask_path).convert("L")
+    m = np.asarray(mask_im, dtype=np.uint8)
+    active = m >= 128
+    comps = _extract_components(active)
+    if not comps:
+        print("[error] Mask contains 0 measurable components.", file=sys.stderr)
+        return 1
+
+    results = []
+    for idx, comp in enumerate(comps, start=1):
+        geom = _measure_component_geometry(comp, so_long_side=so_long_side)
+        geom["surface_index"] = idx
+        results.append(geom)
+
+    print(json.dumps({"image_size": [mask_im.width, mask_im.height], "surface_count": len(results), "surfaces": results}, indent=2))
+    for g in results:
+        if g["recommended_mode"] == "bezier_4x4":
+            print(
+                f"[hint] Surface #{g['surface_index']}: max side curve {g['max_side_curve_pct']:.2f}% -> "
+                f"use 4x4 Bezier Warp and bend inner control points (rows/cols 1..2) to match bow_px; "
+                f"SO={g['recommended_so_size'][0]}x{g['recommended_so_size'][1]}",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"[hint] Surface #{g['surface_index']}: max side curve {g['max_side_curve_pct']:.2f}% -> "
+                f"use exact 1:1 planar quad (NO over-span; let Layer Mask clip any local rounded corners); "
+                f"SO={g['recommended_so_size'][0]}x{g['recommended_so_size'][1]}",
+                file=sys.stderr,
+            )
+    return 0
+
+
 def check_mask_vs_source(
     bg_path: Path,
     mask_path: Path,
@@ -448,9 +738,18 @@ def analyze_coverage(
     out_img = Image.alpha_composite(base_rgba, overlay).convert("RGB")
 
     draw = ImageDraw.Draw(out_img)
-    draw.rectangle([x0, y0, x1, y1], outline=(255, 215, 0), width=2)
-    label = f"Coverage: {area_pct:.1f}% canvas | BBox: ({x0},{y0})-({x1},{y1}) [{bw}x{bh}] | Fill: {fill_ratio:.1f}%"
-    _rectangularity_warning(fill_ratio, "coverage-qa")
+    comps = _extract_components(active)
+    if len(comps) > 1:
+        for idx, comp in enumerate(comps, start=1):
+            cx0, cy0, cx1, cy1 = comp["bbox"]
+            draw.rectangle([cx0, cy0, cx1, cy1], outline=(255, 215, 0), width=2)
+            draw.rectangle([cx0, max(0, cy0 - 20), cx0 + 46, max(18, cy0)], fill=(15, 23, 42))
+            draw.text((cx0 + 6, max(2, cy0 - 17)), f"S{idx}", fill=(255, 215, 0))
+    else:
+        draw.rectangle([x0, y0, x1, y1], outline=(255, 215, 0), width=2)
+    label = f"Coverage: {area_pct:.1f}% canvas | Surfaces: {max(1, len(comps))} | BBox: ({x0},{y0})-({x1},{y1}) [{bw}x{bh}] | Fill: {fill_ratio:.1f}%"
+    if len(comps) <= 1:
+        _rectangularity_warning(fill_ratio, "coverage-qa")
     draw.rectangle([8, 8, min(w - 8, 16 + len(label) * 7), 32], fill=(15, 23, 42))
     draw.text((14, 14), label, fill=(255, 255, 255))
 
@@ -488,7 +787,9 @@ def main() -> int:
     parser.add_argument("--make-grid", help="Generate diagnostic 1:1 calibration grid PNG at this path.")
     parser.add_argument("--grid-size", default="1800x1800", help="Grid dimensions WxH for --make-grid (default: 1800x1800).")
     parser.add_argument("--mask-check", action="store_true", help="Compare original photo vs selection mask before warp.")
-    parser.add_argument("--mask", help="Path to 8-bit grayscale object mask PNG for --mask-check.")
+    parser.add_argument("--measure-mask", action="store_true", help="Measure per-surface tilt, side curvature, true arc-length ratio, and recommended SO size.")
+    parser.add_argument("--so-long-side", type=int, default=2000, help="Target longer side in px for --measure-mask recommended SO size (default: 2000).")
+    parser.add_argument("--mask", help="Path to 8-bit grayscale object mask PNG for --mask-check / --measure-mask.")
     parser.add_argument("--build-progression", action="store_true", help="Assemble all recorded --step snapshots into one progression strip PNG.")
     parser.add_argument("--final", help="Optional final rendered mockup PNG for --build-progression.")
     parser.add_argument("--step", help="Optional iteration label (e.g. mask_v1, qa_v1, qa_v2) to record in --history-dir.")
@@ -517,6 +818,11 @@ def main() -> int:
             Path(args.out),
             final_path=Path(args.final) if args.final else None,
         )
+
+    if args.measure_mask:
+        if not args.mask:
+            parser.error("--measure-mask requires --mask.")
+        return measure_mask_geometry(Path(args.mask), so_long_side=args.so_long_side)
 
     if args.mask_check:
         if not args.bg or not args.mask or not args.out:
