@@ -18,11 +18,20 @@ Modes:
      against the isolated object selection over bright chroma green (right) with
      a 2px magenta contour so excess table/shadow bleed or missed corners are
      immediately obvious before running warp or Nano Banana.
+
+  4) --step <label> [--history-dir scratch/qa_history]
+     Saves a timestamped/numbered snapshot (e.g. 01_mask_v1.png, 02_qa_v1.png)
+     into --history-dir so the full AI iteration trail is preserved on disk.
+
+  5) --build-progression --bg <src> [--final <final.png>] --out <qa_progression.png>
+     Builds a labeled grid strip showing [ASLI] -> [step 1] -> [step 2] -> ... -> [FINAL]
+     so every improvement (or lack of progress) is transparently visible.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -217,7 +226,114 @@ def _perimeter_edge(active: np.ndarray) -> np.ndarray:
     return active & (~eroded)
 
 
-def check_mask_vs_source(bg_path: Path, mask_path: Path, out_path: Path) -> int:
+def _record_step_snapshot(
+    img: Image.Image,
+    history_dir: Path,
+    step_label: str,
+    metrics: str = "",
+) -> Path:
+    history_dir.mkdir(parents=True, exist_ok=True)
+    meta_path = history_dir / "steps.json"
+    entries: list[dict] = []
+    if meta_path.is_file():
+        try:
+            entries = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            entries = []
+    idx = len(entries) + 1
+    safe_label = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in step_label.strip()) or "step"
+    fname = f"{idx:02d}_{safe_label}.png"
+    out_file = history_dir / fname
+    img.save(out_file, "PNG")
+    entries.append({"index": idx, "label": step_label.strip(), "file": fname, "metrics": metrics})
+    meta_path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+    print(f"[ok] Recorded QA step #{idx:02d} ({step_label}): {out_file}")
+    return out_file
+
+
+def _rectangularity_warning(fill_ratio: float, context_label: str) -> str:
+    if fill_ratio >= 96.5:
+        msg = (
+            f"[WARN] {context_label}: shape fills {fill_ratio:.1f}% of its axis-aligned box "
+            "(nearly rectangular). For flat boxes/signs this can be normal; for curved objects "
+            "(mugs, cups, caps, bottles, garments), refine mask/warp to match the true silhouette!"
+        )
+        print(msg, file=sys.stderr)
+        return msg
+    return ""
+
+
+def build_progression_strip(
+    bg_path: Path,
+    history_dir: Path,
+    out_path: Path,
+    final_path: Path | None = None,
+) -> int:
+    panels: list[tuple[str, Image.Image, str, tuple[int, int, int]]] = []
+    bg = Image.open(bg_path).convert("RGB")
+    panels.append(("ASLI (SUMBER)", bg, f"{bg.width}x{bg.height} px", (15, 23, 42)))
+
+    meta_path = history_dir / "steps.json"
+    entries: list[dict] = []
+    if meta_path.is_file():
+        entries = json.loads(meta_path.read_text(encoding="utf-8"))
+    for ent in entries:
+        fp = history_dir / ent["file"]
+        if fp.is_file():
+            im = Image.open(fp).convert("RGB")
+            lbl = f"#{ent['index']:02d} {ent['label'].upper()}"
+            col = (15, 118, 110) if "mask" in ent["label"].lower() else (180, 83, 9)
+            panels.append((lbl, im, ent.get("metrics", ""), col))
+
+    if final_path and final_path.is_file():
+        fin = Image.open(final_path).convert("RGB")
+        panels.append(("HASIL FINAL", fin, f"{fin.width}x{fin.height} px", (37, 99, 235)))
+
+    if len(panels) <= 1:
+        print("[warn] No QA step snapshots found in history directory.", file=sys.stderr)
+
+    n = len(panels)
+    cols = min(n, 4 if n > 4 else n)
+    rows = (n + cols - 1) // cols
+    cell_w, cell_h = 520, 360
+    hdr_h, ftr_h, pad, gap = 36, 30, 20, 16
+
+    sheet_w = pad * 2 + cols * cell_w + (cols - 1) * gap
+    sheet_h = pad * 2 + rows * (hdr_h + cell_h + ftr_h) + (rows - 1) * gap
+    sheet = Image.new("RGB", (sheet_w, sheet_h), (241, 245, 249))
+    draw = ImageDraw.Draw(sheet)
+    f_hdr = _load_font(17)
+    f_ftr = _load_font(13)
+
+    for idx, (title, im, metric, col) in enumerate(panels):
+        r, c = divmod(idx, cols)
+        px = pad + c * (cell_w + gap)
+        py = pad + r * (hdr_h + cell_h + ftr_h + gap)
+        draw.rectangle([px, py, px + cell_w, py + hdr_h + cell_h + ftr_h], fill=(255, 255, 255), outline=(203, 213, 225), width=2)
+        draw.rectangle([px, py, px + cell_w, py + hdr_h], fill=col)
+        draw.text((px + 12, py + 9), title[:42], fill=(255, 255, 255), font=f_hdr)
+
+        scale = min((cell_w - 8) / max(1, im.width), (cell_h - 8) / max(1, im.height))
+        nw, nh = max(1, int(round(im.width * scale))), max(1, int(round(im.height * scale)))
+        resized = im.resize((nw, nh), Image.Resampling.LANCZOS)
+        sheet.paste(resized, (px + (cell_w - nw) // 2, py + hdr_h + (cell_h - nh) // 2))
+
+        if metric:
+            draw.text((px + 10, py + hdr_h + cell_h + 7), metric[:66], fill=(51, 65, 85), font=f_ftr)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, "PNG")
+    print(f"[ok] Saved QA progression strip ({n} panels): {out_path}")
+    return 0
+
+
+def check_mask_vs_source(
+    bg_path: Path,
+    mask_path: Path,
+    out_path: Path,
+    step_label: str | None = None,
+    history_dir: Path | None = None,
+) -> int:
     bg = Image.open(bg_path).convert("RGB")
     mask_im = Image.open(mask_path).convert("L")
     if mask_im.size != bg.size:
@@ -270,10 +386,19 @@ def check_mask_vs_source(bg_path: Path, mask_path: Path, out_path: Path) -> int:
     sheet.paste(right_im, (rx, pad + hdr_h))
 
     info = f"Mask: {area_pct:.1f}% canvas | BBox: ({x0},{y0})-({x1},{y1}) [{bw}x{bh}] | Hijau = terbuang, Magenta = batas tepi"
+    fill_ratio = (float(active.sum()) / float(max(1, bw * bh))) * 100.0
+    _rectangularity_warning(fill_ratio, "mask-check")
     draw.text((pad, pad + hdr_h + nh + 10), info, fill=(15, 23, 42), font=f_info)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out_path, "PNG")
+    if step_label and history_dir is not None:
+        _record_step_snapshot(
+            cutout_im,
+            history_dir,
+            step_label,
+            metrics=f"Mask {area_pct:.1f}% | Fill {fill_ratio:.1f}% | [{bw}x{bh}]",
+        )
     print(f"[ok] {info}")
     print(f"[ok] Saved pre-warp mask check: {out_path}")
     return 0
@@ -285,6 +410,8 @@ def analyze_coverage(
     out_path: Path,
     zoom_path: Path | None = None,
     diff_thresh: int = 12,
+    step_label: str | None = None,
+    history_dir: Path | None = None,
 ) -> int:
     bg = Image.open(bg_path).convert("RGB")
     ren = Image.open(render_path).convert("RGB")
@@ -323,11 +450,19 @@ def analyze_coverage(
     draw = ImageDraw.Draw(out_img)
     draw.rectangle([x0, y0, x1, y1], outline=(255, 215, 0), width=2)
     label = f"Coverage: {area_pct:.1f}% canvas | BBox: ({x0},{y0})-({x1},{y1}) [{bw}x{bh}] | Fill: {fill_ratio:.1f}%"
+    _rectangularity_warning(fill_ratio, "coverage-qa")
     draw.rectangle([8, 8, min(w - 8, 16 + len(label) * 7), 32], fill=(15, 23, 42))
     draw.text((14, 14), label, fill=(255, 255, 255))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_img.save(out_path)
+    if step_label and history_dir is not None:
+        _record_step_snapshot(
+            out_img,
+            history_dir,
+            step_label,
+            metrics=f"Cov {area_pct:.1f}% | Fill {fill_ratio:.1f}% | [{bw}x{bh}]",
+        )
     print(f"[ok] {label}")
     print(f"[ok] Saved QA overlay: {out_path}")
 
@@ -354,12 +489,18 @@ def main() -> int:
     parser.add_argument("--grid-size", default="1800x1800", help="Grid dimensions WxH for --make-grid (default: 1800x1800).")
     parser.add_argument("--mask-check", action="store_true", help="Compare original photo vs selection mask before warp.")
     parser.add_argument("--mask", help="Path to 8-bit grayscale object mask PNG for --mask-check.")
+    parser.add_argument("--build-progression", action="store_true", help="Assemble all recorded --step snapshots into one progression strip PNG.")
+    parser.add_argument("--final", help="Optional final rendered mockup PNG for --build-progression.")
+    parser.add_argument("--step", help="Optional iteration label (e.g. mask_v1, qa_v1, qa_v2) to record in --history-dir.")
+    parser.add_argument("--history-dir", default="scratch/qa_history", help="Directory storing step snapshots (default: scratch/qa_history).")
     parser.add_argument("--bg", help="Clean original source photo.")
-    parser.add_argument("--render", help="Rendered Patchy grid/test preview.")
+    parser.add_argument("--render", help="Rendered Patchy grid/test preview (prefer FX layers hidden so highlights do not create false holes).")
     parser.add_argument("--out", help="Output diagnostic QA overlay PNG.")
     parser.add_argument("--zoom-out", help="Optional path for zoomed 5-panel inspection PNG (default: <out_stem>_zoom.png).")
     parser.add_argument("--threshold", type=int, default=12, help="Per-channel diff threshold (default: 12).")
     args = parser.parse_args()
+
+    history_dir = Path(args.history_dir)
 
     if args.make_grid:
         parts = args.grid_size.lower().replace("×", "x").split("x")
@@ -367,13 +508,29 @@ def main() -> int:
             raise SystemExit(f"[error] Invalid --grid-size '{args.grid_size}', expected WxH (e.g. 2000x1400).")
         return generate_diagnostic_grid(Path(args.make_grid), int(parts[0]), int(parts[1]))
 
+    if args.build_progression:
+        if not args.bg or not args.out:
+            parser.error("--build-progression requires --bg and --out.")
+        return build_progression_strip(
+            Path(args.bg),
+            history_dir,
+            Path(args.out),
+            final_path=Path(args.final) if args.final else None,
+        )
+
     if args.mask_check:
         if not args.bg or not args.mask or not args.out:
             parser.error("--mask-check requires --bg, --mask, and --out.")
-        return check_mask_vs_source(Path(args.bg), Path(args.mask), Path(args.out))
+        return check_mask_vs_source(
+            Path(args.bg),
+            Path(args.mask),
+            Path(args.out),
+            step_label=args.step,
+            history_dir=history_dir,
+        )
 
     if not args.bg or not args.render or not args.out:
-        parser.error("Analysis mode requires --bg, --render, and --out (or use --make-grid / --mask-check).")
+        parser.error("Analysis mode requires --bg, --render, and --out (or use --make-grid / --mask-check / --build-progression).")
 
     return analyze_coverage(
         Path(args.bg),
@@ -381,6 +538,8 @@ def main() -> int:
         Path(args.out),
         zoom_path=Path(args.zoom_out) if args.zoom_out else None,
         diff_thresh=args.threshold,
+        step_label=args.step,
+        history_dir=history_dir,
     )
 
 
