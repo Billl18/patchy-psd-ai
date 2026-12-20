@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
+import struct
 import sys
 import tempfile
 import zipfile
@@ -39,6 +41,129 @@ def _srgb_icc_bytes() -> bytes | None:
         return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
     except Exception:
         return None
+
+
+_UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def validate_psd_integrity(psd_path: Path) -> None:
+    """
+    Fail fast before packaging if a PSD/PSB has:
+      1) any layer/group literally named '[object Object]', or
+      2) any Smart Object controller (opacity == 0, 'place your design here' / 'double click to edit')
+         whose SoLd/SoLE Idnt UUID has NO visible (opacity > 0) duplicated Smart Object clone.
+    """
+    with psd_path.open("rb") as f:
+        hdr = f.read(26)
+        if len(hdr) < 26:
+            return
+        sig, ver = struct.unpack(">4sH", hdr[:6])
+        if sig != b"8BPS" or ver not in (1, 2):
+            return
+        is_psb = ver == 2
+        len_fmt = ">Q" if is_psb else ">I"
+        len_sz = 8 if is_psb else 4
+
+        cm_len = struct.unpack(">I", f.read(4))[0]
+        f.seek(cm_len, 1)
+        ir_len = struct.unpack(">I", f.read(4))[0]
+        f.seek(ir_len, 1)
+        lm_len = struct.unpack(len_fmt, f.read(len_sz))[0]
+        if lm_len < 6:
+            return
+        li_len = struct.unpack(len_fmt, f.read(len_sz))[0]
+        if li_len < 2:
+            return
+        data = f.read(li_len)
+
+    if len(data) < 2:
+        return
+    n_layers = abs(struct.unpack(">h", data[:2])[0])
+    pos = 2
+    bad_names: list[str] = []
+    controllers: list[tuple[str, str | None]] = []
+    visible_idnts: set[str] = set()
+
+    for _ in range(n_layers):
+        if pos + 18 > len(data):
+            break
+        nch = struct.unpack(">H", data[pos + 16 : pos + 18])[0]
+        pos += 18 + nch * (10 if is_psb else 6)
+        if pos + 16 > len(data):
+            break
+        _, _, opacity, _, _, _, extra_len = struct.unpack(">4s4sBBBBI", data[pos : pos + 16])
+        pos += 16
+        extra_end = min(len(data), pos + extra_len)
+        if pos + 4 > extra_end:
+            pos = extra_end
+            continue
+        mask_len = struct.unpack(">I", data[pos : pos + 4])[0]
+        pos += 4 + mask_len
+        if pos + 4 > extra_end:
+            pos = extra_end
+            continue
+        br_len = struct.unpack(">I", data[pos : pos + 4])[0]
+        pos += 4 + br_len
+        if pos >= extra_end:
+            pos = extra_end
+            continue
+        name_len = data[pos]
+        pos += 1
+        name = data[pos : pos + name_len].decode("latin1", "replace")
+        pos += name_len + ((4 - ((name_len + 1) % 4)) % 4)
+
+        luni_name = None
+        so_idnt = None
+        while pos + 12 <= extra_end:
+            _, bkey, = struct.unpack(">4s4s", data[pos : pos + 8])
+            if is_psb and bkey in (b"LMsk", b"Lr16", b"Lr32", b"Layr", b"Mt16", b"Mt32", b"Mtrn", b"Alph", b"FMsk", b"lnk2", b"FEid", b"FXid", b"PxSD"):
+                if pos + 16 > extra_end:
+                    break
+                blen = struct.unpack(">Q", data[pos + 8 : pos + 16])[0]
+                pos += 16
+            else:
+                blen = struct.unpack(">I", data[pos + 8 : pos + 12])[0]
+                pos += 12
+            bdata = data[pos : min(extra_end, pos + blen)]
+            pos += blen + (blen & 1)
+            if bkey == b"luni" and len(bdata) >= 4:
+                ul = struct.unpack(">I", bdata[:4])[0]
+                luni_name = bdata[4 : 4 + ul * 2].decode("utf-16-be", "replace").rstrip("\x00")
+            elif bkey in (b"SoLd", b"SoLE") and so_idnt is None:
+                uuids = _UUID_RE.findall(bdata.decode("utf-16-be", "ignore"))
+                if not uuids:
+                    uuids = _UUID_RE.findall(bdata.decode("latin1", "ignore"))
+                if uuids:
+                    so_idnt = uuids[0].lower()
+        pos = extra_end
+
+        dname = (luni_name or name).strip()
+        if "[object Object]" in dname:
+            bad_names.append(dname)
+        if so_idnt is not None:
+            low = dname.lower()
+            is_ctrl = opacity == 0 and ("place your design here" in low or "double click to edit" in low)
+            if is_ctrl:
+                controllers.append((dname, so_idnt))
+            elif opacity > 0:
+                visible_idnts.add(so_idnt)
+
+    errors: list[str] = []
+    if bad_names:
+        errors.append(
+            f"Found {len(bad_names)} layer/group(s) named '[object Object]' — pass a string name instead of an object to addGroup/addLayer."
+        )
+    orphans = [f"{nm} (Idnt={uid})" for nm, uid in controllers if not uid or uid not in visible_idnts]
+    if orphans:
+        errors.append(
+            "Unlinked Smart Object controller(s) detected (editing the controller will NOT update the mockup!): "
+            + "; ".join(orphans)
+            + ". Create the warped/placed layer via `controller.duplicate()`, NEVER call `doc.addSmartObject()` twice for the same surface!"
+        )
+    if errors:
+        raise ValueError("PSD integrity check failed:\n- " + "\n- ".join(errors))
+    if controllers:
+        print(f"[ok] Smart Object link check passed: {len(controllers)}/{len(controllers)} controller(s) linked to visible clone(s).")
 
 
 def _render_magnific_jpg(src_img_path: Path, dst_jpg_path: Path, ppi: int = 300) -> tuple[int, int, int]:
@@ -107,6 +232,7 @@ def pack_folder(src_dir: Path, zip_path: Path, raw_thumbs: bool = False) -> list
             print(f"[warn] PSD size {m_size / 1024 / 1024:.2f} MB < 1.5 MB Magnific minimum!")
         elif m_size > MAX_PSD_BYTES:
             print(f"[warn] PSD size {m_size / 1024 / 1024:.1f} MB > 250 MB Magnific maximum!")
+        validate_psd_integrity(m)
 
     entries: list[str] = []
     zip_path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +290,7 @@ def prepare_flat_files(src_dir: Path, raw_thumbs: bool = False) -> list[Path]:
             print(f"[warn] PSD size {m_size / 1024 / 1024:.2f} MB < 1.5 MB Magnific minimum!")
         elif m_size > MAX_PSD_BYTES:
             print(f"[warn] PSD size {m_size / 1024 / 1024:.1f} MB > 250 MB Magnific maximum!")
+        validate_psd_integrity(m)
 
     out_files: list[Path] = [m]
     for idx, t in enumerate(thumbs, start=1):
