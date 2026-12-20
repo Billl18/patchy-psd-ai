@@ -46,20 +46,37 @@ def _srgb_icc_bytes() -> bytes | None:
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 
 
-def validate_psd_integrity(psd_path: Path) -> None:
+def inspect_psd_integrity(psd_path: Path) -> dict:
     """
-    Fail fast before packaging if a PSD/PSB has:
-      1) any layer/group literally named '[object Object]', or
-      2) any Smart Object controller (opacity == 0, 'place your design here' / 'double click to edit')
-         whose SoLd/SoLE Idnt UUID has NO visible (opacity > 0) duplicated Smart Object clone.
+    Deep zero-RAM binary inspection for PSD/PSB files:
+      - Header sanity + canvas dimensions/MP
+      - Layer/group names ('[object Object]', 'undefined', empty)
+      - Embedded `lnk2` payload UUIDs (streaming headers without reading payloads into RAM)
+      - Smart Object controller <-> visible clone Idnt linking (name-agnostic & Magnific-aware)
+      - Controller position above Background Photo
+    Returns a dict: {'ok': bool, 'width': int, 'height': int, 'mp': float, 'controllers': [...], 'errors': [...], 'warnings': [...]}
     """
+    errors: list[str] = []
+    warnings: list[str] = []
+    info: dict = {"ok": False, "width": 0, "height": 0, "mp": 0.0, "controllers": [], "embedded_count": 0, "errors": errors, "warnings": warnings}
+
     with psd_path.open("rb") as f:
         hdr = f.read(26)
         if len(hdr) < 26:
-            return
-        sig, ver = struct.unpack(">4sH", hdr[:6])
+            errors.append("File PSD/PSB terpotong atau header tidak valid (< 26 byte).")
+            return info
+        sig, ver, _, _ch, h, w, _depth, _mode = struct.unpack(">4sH6sHIIHH", hdr)
         if sig != b"8BPS" or ver not in (1, 2):
-            return
+            errors.append(f"Signature PSD tidak valid ({sig!r}, ver={ver}).")
+            return info
+
+        info["width"] = int(w)
+        info["height"] = int(h)
+        mp = (int(w) * int(h)) / 1_000_000.0
+        info["mp"] = round(mp, 2)
+        if w < 1000 or h < 1000 or mp < 4.0:
+            warnings.append(f"Kanvas {w}x{h} ({mp:.2f} MP) di bawah batas aman Magnific (>= 4 MP, 1000-5000 px).")
+
         is_psb = ver == 2
         len_fmt = ">Q" if is_psb else ">I"
         len_sz = 8 if is_psb else 4
@@ -69,27 +86,71 @@ def validate_psd_integrity(psd_path: Path) -> None:
         ir_len = struct.unpack(">I", f.read(4))[0]
         f.seek(ir_len, 1)
         lm_len = struct.unpack(len_fmt, f.read(len_sz))[0]
+        lm_end = f.tell() + lm_len
         if lm_len < 6:
-            return
+            errors.append("Bagian Layer & Mask Info kosong/rusak.")
+            return info
         li_len = struct.unpack(len_fmt, f.read(len_sz))[0]
         if li_len < 2:
-            return
+            errors.append("Layer Info kosong.")
+            return info
         data = f.read(li_len)
 
+        # Skip global layer mask info, then stream `lnk2` embedded Smart Object entry headers
+        embedded_uuids: dict[str, int] = {}
+        has_lnk2 = False
+        if f.tell() + 4 <= lm_end:
+            gm_len = struct.unpack(">I", f.read(4))[0]
+            f.seek(gm_len, 1)
+        while f.tell() + 12 <= lm_end:
+            bsig, bkey = struct.unpack(">4s4s", f.read(8))
+            if bsig not in (b"8BIM", b"8B64"):
+                break
+            if is_psb and bkey in (b"LMsk", b"Lr16", b"Lr32", b"Layr", b"Mt16", b"Mt32", b"Mtrn", b"Alph", b"FMsk", b"lnk2", b"FEid", b"FXid", b"PxSD"):
+                if f.tell() + 8 > lm_end:
+                    break
+                blen = struct.unpack(">Q", f.read(8))[0]
+            else:
+                blen = struct.unpack(">I", f.read(4))[0]
+            b_end = min(lm_end, f.tell() + blen)
+            if bkey == b"lnk2":
+                has_lnk2 = True
+                while f.tell() + 17 <= b_end:
+                    e_start = f.tell()
+                    e_len = struct.unpack(">Q", f.read(8))[0]
+                    e_type = f.read(4)
+                    _e_ver = struct.unpack(">I", f.read(4))[0]
+                    u_len = struct.unpack(">B", f.read(1))[0]
+                    u_str = f.read(u_len).decode("ascii", "replace").strip().lower()
+                    if u_str:
+                        embedded_uuids[u_str] = int(e_len) if e_type in (b"liFD", b"liFE", b"liFA") else 0
+                    padded = (e_len + 3) & ~3
+                    next_pos = e_start + 8 + padded
+                    if next_pos <= e_start or next_pos > b_end:
+                        break
+                    f.seek(next_pos)
+            f.seek(b_end + (blen & 1))
+
+    info["embedded_count"] = len(embedded_uuids)
     if len(data) < 2:
-        return
+        errors.append("Data record layer terlalu pendek.")
+        return info
+
     n_layers = abs(struct.unpack(">h", data[:2])[0])
     pos = 2
     bad_names: list[str] = []
-    controllers: list[tuple[str, str | None]] = []
+    bg_idx = -1
+    controllers: list[tuple[int, str, str | None]] = []
     visible_idnts: set[str] = set()
 
-    for _ in range(n_layers):
+    for idx in range(n_layers):
         if pos + 18 > len(data):
+            errors.append(f"Struktur layer terpotong pada layer ke-{idx}.")
             break
         nch = struct.unpack(">H", data[pos + 16 : pos + 18])[0]
         pos += 18 + nch * (10 if is_psb else 6)
         if pos + 16 > len(data):
+            errors.append(f"Header blend layer terpotong pada layer ke-{idx}.")
             break
         _, _, opacity, _, _, _, extra_len = struct.unpack(">4s4sBBBBI", data[pos : pos + 16])
         pos += 16
@@ -115,7 +176,7 @@ def validate_psd_integrity(psd_path: Path) -> None:
         luni_name = None
         so_idnt = None
         while pos + 12 <= extra_end:
-            _, bkey, = struct.unpack(">4s4s", data[pos : pos + 8])
+            _, bkey = struct.unpack(">4s4s", data[pos : pos + 8])
             if is_psb and bkey in (b"LMsk", b"Lr16", b"Lr32", b"Layr", b"Mt16", b"Mt32", b"Mtrn", b"Alph", b"FMsk", b"lnk2", b"FEid", b"FXid", b"PxSD"):
                 if pos + 16 > extra_end:
                     break
@@ -138,32 +199,64 @@ def validate_psd_integrity(psd_path: Path) -> None:
         pos = extra_end
 
         dname = (luni_name or name).strip()
-        if "[object Object]" in dname:
-            bad_names.append(dname)
+        if dname in ("", "undefined") or "[object Object]" in dname:
+            bad_names.append(dname or "<kosong>")
+        low = dname.lower()
+        if low in ("background", "background photo") and bg_idx == -1:
+            bg_idx = idx
         if so_idnt is not None:
-            low = dname.lower()
-            is_ctrl = opacity == 0 and ("place your design here" in low or "double click to edit" in low)
+            is_ctrl = opacity == 0 and (
+                "place your design here" in low
+                or "double click to edit" in low
+                or idx >= max(0, n_layers - 6)
+            )
             if is_ctrl:
-                controllers.append((dname, so_idnt))
+                controllers.append((idx, dname, so_idnt))
             elif opacity > 0:
                 visible_idnts.add(so_idnt)
 
-    errors: list[str] = []
+    info["controllers"] = [{"index": i, "name": nm, "idnt": uid} for i, nm, uid in controllers]
     if bad_names:
         errors.append(
-            f"Found {len(bad_names)} layer/group(s) named '[object Object]' — pass a string name instead of an object to addGroup/addLayer."
+            f"Ditemukan {len(bad_names)} layer/grup bernama tidak valid ({', '.join(bad_names[:4])}) — gunakan string nama yang valid."
         )
-    orphans = [f"{nm} (Idnt={uid})" for nm, uid in controllers if not uid or uid not in visible_idnts]
+    if has_lnk2:
+        missing_payload = [
+            f"{nm} (Idnt={uid})"
+            for _, nm, uid in controllers
+            if not uid or uid not in embedded_uuids or embedded_uuids[uid] <= 0
+        ]
+        if missing_payload:
+            errors.append(
+                "Data embedded Smart Object (lnk2) hilang/kosong untuk: " + "; ".join(missing_payload)
+            )
+    orphans = [f"{nm} (Idnt={uid})" for _, nm, uid in controllers if not uid or uid not in visible_idnts]
     if orphans:
         errors.append(
-            "Unlinked Smart Object controller(s) detected (editing the controller will NOT update the mockup!): "
+            "Smart Object controller tidak terhubung ke objek utama (edit & Save tidak akan mengubah mockup!): "
             + "; ".join(orphans)
-            + ". Create the warped/placed layer via `controller.duplicate()`, NEVER call `doc.addSmartObject()` twice for the same surface!"
+            + ". Wajib pakai `controller.duplicate()`, DILARANG memanggil `doc.addSmartObject()` 2x!"
         )
-    if errors:
-        raise ValueError("PSD integrity check failed:\n- " + "\n- ".join(errors))
-    if controllers:
-        print(f"[ok] Smart Object link check passed: {len(controllers)}/{len(controllers)} controller(s) linked to visible clone(s).")
+    if bg_idx >= 0:
+        below_bg = [nm for idx, nm, _ in controllers if idx < bg_idx]
+        if below_bg:
+            errors.append(
+                "Controller Smart Object berada di bawah Background Photo: " + "; ".join(below_bg)
+            )
+
+    info["ok"] = len(errors) == 0
+    return info
+
+
+def validate_psd_integrity(psd_path: Path) -> None:
+    info = inspect_psd_integrity(psd_path)
+    for w_msg in info["warnings"]:
+        print(f"[warn] {w_msg}")
+    if not info["ok"]:
+        raise ValueError("PSD integrity check failed:\n- " + "\n- ".join(info["errors"]))
+    ctrls = info["controllers"]
+    if ctrls:
+        print(f"[ok] Smart Object deep check passed: {len(ctrls)}/{len(ctrls)} controller(s) linked & embedded (lnk2={info['embedded_count']}).")
 
 
 def _render_magnific_jpg(src_img_path: Path, dst_jpg_path: Path, ppi: int = 300) -> tuple[int, int, int]:
